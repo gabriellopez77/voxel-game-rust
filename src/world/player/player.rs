@@ -1,32 +1,19 @@
 ﻿use crate::{
-    game::{GameEvents, PlayerStates},
-    inputs::{MouseButton, Keys, Inputs},
-    math::{self, Matrix4, Vec3},
-    render::{
+    game::{Game, GameEvents, PlayerStates}, inputs::{Inputs, Keys, MouseButton}, math::{self, Matrix4, Vec3}, render::{
         EntitiesRenderer, GlobalRenderer, vertices_data::EntitiesCubesVertices,
-    },
-    resources::ResourcesManager,
-    ui::ui_manager::ScreensId,
-    world::{
-        Aabb, Planet,
-        blocks::{BlockIdState, block_behaviors::PlaceBlockArgs, block_registry},
-        chunk::chunk_data::ChunkDataReadBehavior,
-        entities::{EntitiesManager, ItemDrop},
-        light_engine::{self, LightType},
-        particles::ParticlesManager,
-        player::{
+    }, resources::ResourcesManager, ui::ui_manager::ScreensId, world::{
+        Aabb, Planet, blocks::{BlockIdState, block_behaviors::PlaceBlockArgs, block_registry}, chunk::chunk_data::ChunkDataReadBehavior, entities::{EntitiesManager, ItemDrop}, light_engine::{self, LightType}, particles::ParticlesManager, player::{
             BlockSelection, FirstPerson, PlayerInventory,
             camera::{Camera, PerspectiveMode},
-        },
-        world::WorldUpdateArgs,
+        }, world::{WorldTickArgs, WorldUpdateArgs},
     }
 };
 
 const GRAVITY: f32 = 32.0;
 const JUMP_FORCE: f32 = 8.8;
-const FLY_Y_SPEED: f32 = 120.0;
-const FLY_X_SPEED: f32 = 320.0;
-const SPEED: f32 = 50.0;
+const FLY_Y_SPEED: f32 = 130.0;
+const FLY_X_SPEED: f32 = 350.0;
+const SPEED: f32 = 80.0;
 const SWIM_SPEED_UP: f32 = 10.0;
 
 
@@ -173,12 +160,8 @@ impl Player {
         self.aabb.set_position(0.0, 60.0, 0.0);
     }
 
-    pub fn cleanup(&mut self) {
-
-    }
-
-    pub fn update(&mut self,
-        args: &mut WorldUpdateArgs,
+    pub fn tick(&mut self,
+        args: &mut WorldTickArgs,
         planet: &Planet,
         particles_manager: &mut ParticlesManager,
         entities_manager: &mut EntitiesManager
@@ -189,7 +172,7 @@ impl Player {
 
 
         let walking = self.process_input(args);
-        self.process_collision(args.dt, planet, args.inputs);
+        self.process_collision(Game::FIXED_DT, planet, args.inputs);
 
         self.in_water = false;
         planet.iterate_over_blocks_cube(&self.aabb, |stop, _, _, _, id_state| {
@@ -285,11 +268,13 @@ impl Player {
         }
     }
 
-    pub fn draw(&mut self, renderer: &mut EntitiesRenderer, global_renderer: &mut GlobalRenderer) {
+    pub fn draw(&mut self, tick_alpha: f32, renderer: &mut EntitiesRenderer, global_renderer: &mut GlobalRenderer) {
+        self.camera.interpolate_matrices(tick_alpha);
+
         self.selection_box.draw(global_renderer);
 
         if self.camera.get_perspective_type() == PerspectiveMode::FirstPerson {
-            self.first_person.draw(global_renderer);
+            self.first_person.draw(tick_alpha, global_renderer);
 
             return;
         }
@@ -373,40 +358,40 @@ impl Player {
         return result;
     }
 
-    fn process_input(&mut self, args: &mut WorldUpdateArgs) -> bool {
+    fn process_input(&mut self, args: &mut WorldTickArgs) -> bool {
         if self.state == PlayerStates::Menu { return false }
 
-        let mut walking = false;
         let mut dir = Vec3::ZERO;
 
         let forward = self.camera.get_forward();
 
-        if args.inputs.key_down(Keys::W) { dir = dir + forward; walking = true };
-        if args.inputs.key_down(Keys::A) { dir = dir - forward.cross(Vec3::UP); walking = true };
-        if args.inputs.key_down(Keys::S) { dir = dir - forward; walking = true };
-        if args.inputs.key_down(Keys::D) { dir = dir + forward.cross(Vec3::UP); walking = true };
+        if args.inputs.key_down(Keys::W) { dir += forward };
+        if args.inputs.key_down(Keys::A) { dir -= forward.cross(Vec3::UP) };
+        if args.inputs.key_down(Keys::S) { dir -= forward };
+        if args.inputs.key_down(Keys::D) { dir += forward.cross(Vec3::UP) };
         if args.inputs.key_down(Keys::Space) {
             if self.in_water && self.velocity.y < 3.0 {
-                self.velocity.y += SWIM_SPEED_UP * args.dt;
+                self.velocity.y += SWIM_SPEED_UP * Game::FIXED_DT;
             }
             else if self.on_ground {
                 self.velocity.y = JUMP_FORCE;
             }
         }
 
+        let walking = dir != Vec3::ZERO;
 
         if args.inputs.key_pressed(Keys::F) { self.flying_mode = !self.flying_mode }
 
         if self.flying_mode {
-            if args.inputs.key_down(Keys::LeftShift) { self.velocity.y -= FLY_Y_SPEED * args.dt };
-            if args.inputs.key_down(Keys::Space) { self.velocity.y += FLY_Y_SPEED * args.dt };
+            if args.inputs.key_down(Keys::LeftShift) { self.velocity.y -= FLY_Y_SPEED * Game::FIXED_DT };
+            if args.inputs.key_down(Keys::Space) { self.velocity.y += FLY_Y_SPEED * Game::FIXED_DT };
         }
 
 
         if dir.length() > 1.0 { dir = dir.normalized() }
 
         let speed = if self.flying_mode { FLY_X_SPEED } else { SPEED };
-        self.velocity += dir * (speed * args.dt);
+        self.velocity += dir * (speed * Game::FIXED_DT);
 
         return walking;
     }

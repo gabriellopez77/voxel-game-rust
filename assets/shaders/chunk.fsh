@@ -14,7 +14,7 @@ layout(location = 1) in vec2 TexCoords;
 layout(location = 2) flat in float Shade;
 layout(location = 3) in float AoLevel;
 layout(location = 4) flat in vec2 LightLevels;
-layout(location = 5) in float FogFactor;
+layout(location = 5) in vec2 FogResult;
 layout(location = 6) flat in uint DrawId;
 
 layout(location = 0) out vec4 FragColor;
@@ -31,5 +31,5 @@ void main()
     const float fadeInEffect = ps.bda.data[DrawId + ps.offsetIdx].fadeInEffect;
 
     FragColor = vec4(tex.rgb * lightColor * (Shade * AoLevel), tex.a * fadeInEffect);
-    applyFog(FragColor.rgb, FogFactor);
+    applyFog(FragColor.rgb, FogResult);
 }

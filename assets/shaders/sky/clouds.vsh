@@ -1,6 +1,6 @@
 #version 460 core
 
-#include "includes/utils.glsl"
+#include "../includes/utils.glsl"
 
 
 layout(location = 0) in ivec3 aVertex;
@@ -11,7 +11,7 @@ layout(location = 4) in uint aCullfaces;
 
 
 layout(location = 0) out vec3 Normal;
-layout(location = 1) out float FogFactor;
+layout(location = 1) out vec2 FogResult;
 
 void main()
 {
@@ -23,11 +23,11 @@ void main()
 	}
 
 	const vec3 size = vec3(12.f, 4.f, 12.f);
-	const vec3 pos = vec3(aPosition.x, 128.f, aPosition.y);
+	const vec3 pos = vec3(aPosition.x, 192.f, aPosition.y);
 
 	vec4 viewSpace = globalUbo.camView * vec4((aVertex * size) + pos, 1.f);
     gl_Position = globalUbo.camProj * viewSpace;
 
     Normal = aNormal;
-	FogFactor = calculateFog(viewSpace.xyz);
+	FogResult = calculateFogCustom(viewSpace.xyz, globalUbo.cloudsDistance, globalUbo.cloudsFogDensity, 0.07);
 }

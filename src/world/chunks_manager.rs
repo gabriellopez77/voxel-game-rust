@@ -2,19 +2,10 @@ use std::{collections::HashMap, sync::{Arc, Mutex}};
 use parking_lot::RwLock;
 
 use crate::{
-    math::{self, Vec3i},
-    render::ChunksRenderer,
-    utils::ObjectPool,
-    resources::{ThreadWorker, ThreadWorkerValue},
-    world::{
+    math::{self, Vec3i}, render::ChunksRenderer, resources::{ThreadWorker, ThreadWorkerValue}, utils::ObjectPool, world::{
         chunk::{
-            Chunk,
-            NeighborsChunksData,
-            chunk_data::{ChunkData, ChunkDataFlags},
-        },
-        world_gen::WorldGen,
-        light_engine,
-        player::Camera,
+            Chunk, NeighborsChunksData, chunk_data::{ChunkData, ChunkDataFlags},
+        }, entities::EntitiesManager, light_engine, player::Camera, world_gen::WorldGen,
     }
 };
 
@@ -27,7 +18,8 @@ pub struct ChunksManager {
     pendings_chunks_count: i32,
 
     dispose_chunks_renderers_list: Vec<Arc<Chunk>>,
-    remove_chunks_list: Vec<Arc<Chunk>>,
+    remove_chunks_list: Vec<Vec3i>,
+    add_chunks_list: Vec<(Vec3i, Option<Arc<Chunk>>)>,
     ordered_chunks: Vec<Arc<Chunk>>,
 
     last_player_chunk: Vec3i,
@@ -51,6 +43,7 @@ impl ChunksManager {
 
             dispose_chunks_renderers_list: Vec::new(),
             remove_chunks_list: Vec::new(),
+            add_chunks_list: Vec::new(),
             ordered_chunks: Vec::new(),
 
             last_player_chunk: Vec3i::ZERO,
@@ -87,17 +80,18 @@ impl ChunksManager {
         self.chunks_background_worker.start();
     }
 
-    pub fn cleanup(&mut self, chunks_renderer: &mut ChunksRenderer) {
-        for (_, chunk) in &mut *self.chunks.write() {
-            if let Some(chunk) = chunk {
-                chunk.content.borrow_mut().renderer.dispose(chunks_renderer);
-            }
+    pub fn cleanup(&mut self, chunks_renderer: &mut ChunksRenderer, entities_manager: &mut EntitiesManager) {
+        for (pos, _) in &mut *self.chunks.write() {
+            self.remove_chunks_list.push(*pos);
         }
+
+        self.process_remove_chunks_list(entities_manager);
+        self.dispose_chunks_renderers(chunks_renderer);
+
 
         self.chunks.write().clear();
 
         self.ordered_chunks.clear();
-        self.remove_chunks_list.clear();
 
         self.chunk_data_pool.clear();
 
@@ -115,10 +109,10 @@ impl ChunksManager {
         self.update_change_chunk_logic = true;
     }
 
-    pub fn update(&mut self, player_chunk_pos: Vec3i) {
+    pub fn tick(&mut self, player_chunk_pos: Vec3i, entities_manager: &mut EntitiesManager) {
         if self.last_player_chunk != player_chunk_pos || self.update_change_chunk_logic {
         //if self.update_change_chunk_logic {
-            self.change_chunk_logic(player_chunk_pos);
+            self.change_chunk_logic(player_chunk_pos, entities_manager);
         }
 
         self.process_chunks_gen();
@@ -139,7 +133,7 @@ impl ChunksManager {
 
     pub fn draw_chunks(&self, dt: f32, camera: &Camera, chunks_renderer: &mut ChunksRenderer) {
         for ch in &self.ordered_chunks {
-            ch.draw(self.chunks.clone(), camera, chunks_renderer, dt);
+            ch.draw(camera, chunks_renderer, dt);
         }
     }
 
@@ -151,47 +145,37 @@ impl ChunksManager {
         self.dispose_chunks_renderers_list.clear();
     }
 
-    pub fn load_chunks(&mut self, player_chunk_pos: Vec3i) {
-        self.change_chunk_logic(player_chunk_pos);
+    pub fn load_chunks(&mut self, player_chunk_pos: Vec3i, entities_manager: &mut EntitiesManager) {
+        self.change_chunk_logic(player_chunk_pos, entities_manager);
     }
 
     pub fn process_load_chunks(&mut self) {
         self.process_chunks_gen();
     }
 
-    fn change_chunk_logic(&mut self, player_chunk_pos: Vec3i) {
+    fn change_chunk_logic(&mut self, player_chunk_pos: Vec3i, entities_manager: &mut EntitiesManager) {
         self.ordered_chunks.clear();
 
         self.last_player_chunk = player_chunk_pos;
         self.update_change_chunk_logic = false;
         self.need_ordering_chunks = true;
 
-        let mut chunks = self.chunks.write();
 
         // add distant chunks to remove list
-        for (pos, ch) in &*chunks {
-            if let Some(ch) = ch {
-                let distance = math::get_chunk_distance(player_chunk_pos, *pos);
+        for (pos, ch) in &*self.chunks.read() {
+            let distance = math::get_chunk_distance(player_chunk_pos, *pos);
 
-                if distance > self.render_distance {
-                    self.remove_chunks_list.push(ch.clone());
-                    continue;
-                }
-
+            if distance > self.render_distance {
+                self.remove_chunks_list.push(*pos);
+            }
+            else if let Some(ch) = ch {
                 self.ordered_chunks.push(ch.clone());
             }
         }
 
-        // remove chunk from chunks and add to dispose_chunks_render_list
-        for ch in &self.remove_chunks_list {
-            chunks.remove(&ch.position);
-            self.chunk_data_pool.restore(ch.data.clone());
+        self.process_remove_chunks_list(entities_manager);
 
-            self.dispose_chunks_renderers_list.push(ch.clone());
-        }
-
-        self.remove_chunks_list.clear();
-
+        let chunks = self.chunks.read();
 
         let start = player_chunk_pos - self.render_distance;
         let end = player_chunk_pos + self.render_distance;
@@ -226,42 +210,79 @@ impl ChunksManager {
                 let mut new_chunk = Chunk::new(new_chunk_pos, new_chunk_data);
                 new_chunk.start(&mut world_gen.lock().unwrap());
 
-                //let now = std::time::Instant::now();
                 light_engine::compute_light_value(new_chunk.data.clone());
-                //println!("{}", now.elapsed().as_micros());
 
                 return Arc::new(new_chunk);
             });
 
             self.pendings_chunks_count += 1;
-            chunks.insert(new_chunk_pos, None);
+            self.add_chunks_list.push((new_chunk_pos, None));
         }
         }
+
+        std::mem::drop(chunks);
+
+        self.process_add_chunks_list();
     }
 
     fn process_chunks_gen(&mut self) {
         self.chunks_gen_worker.process_tasks();
 
         while let Some(new_chunk) = self.chunks_gen_worker.get_finalized_task() {
-            self.need_ordering_chunks = true;
-            self.ordered_chunks.push(new_chunk.clone());
-            self.pendings_chunks_count -= 1;
+            self.add_chunks_list.push((new_chunk.position, Some(new_chunk)));
+        }
 
-            // fix visual glitch
-            let neighbors_data = NeighborsChunksData::new(self.chunks.clone(), new_chunk.position, false);
-            self.regen_neighbor_chunks(&neighbors_data);
+        self.process_add_chunks_list();
+    }
 
-            //new_chunk.set_neighbors(self.chunks.clone());
-            *self.chunks.write().get_mut(&new_chunk.position).unwrap() = Some(new_chunk.clone());
+    fn process_remove_chunks_list(&mut self, entities_manager: &mut EntitiesManager) {
+        let mut chunks = self.chunks.write();
 
-            let chunk_data = new_chunk.data.clone();
-            let chunks_map = self.chunks.clone();
+        for chunk_pos in &self.remove_chunks_list {
+            let chunk = chunks.remove(chunk_pos).unwrap();
 
-            self.chunks_background_worker.add_task(move || {
-                //let now = std::time::Instant::now();
-                light_engine::update_light_in_border_neighbors(chunks_map, chunk_data, neighbors_data);
-                //println!("{}", now.elapsed().as_micros());
-            });
+            if let Some(chunk) = chunk {
+                chunk.remove_logic(entities_manager);
+
+                self.chunk_data_pool.restore(chunk.data.clone());
+                self.dispose_chunks_renderers_list.push(chunk.clone());
+            }
+        }
+
+        self.remove_chunks_list.clear();
+    }
+
+    fn process_add_chunks_list(&mut self) {
+        while let Some((pos, chunk)) = self.add_chunks_list.pop() {
+            if let Some(chunk) = chunk {
+                self.need_ordering_chunks = true;
+                self.ordered_chunks.push(chunk.clone());
+                self.pendings_chunks_count -= 1;
+
+                // maybe the chunk does not exits
+                match self.chunks.write().get_mut(&pos) {
+                    Some(ch) => *ch = Some(chunk.clone()),
+                    None => continue
+                };
+
+                Chunk::update_neighbors(chunk.clone(), self);
+                //*chunk.neighbors.write() = NeighborsChunksGetter::new(self, chunk.position, true);
+
+                // fix visual glitch
+                let neighbors_data = NeighborsChunksData::new_from_neighrbors(&chunk.neighbors.read());
+                self.regen_neighbor_chunks(&neighbors_data);
+
+                let chunk_data = chunk.data.clone();
+                let chunks_map = self.chunks.clone();
+
+                // update light in chunks norders
+                self.chunks_background_worker.add_task(move || {
+                    light_engine::update_light_in_border_neighbors(chunks_map, chunk_data, neighbors_data);
+                });
+            }
+            else {
+                self.chunks.write().insert(pos, None);
+            }
         }
     }
 

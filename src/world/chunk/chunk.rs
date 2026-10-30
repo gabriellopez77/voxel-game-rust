@@ -1,5 +1,4 @@
 ﻿use std::cell::RefCell;
-use std::collections::HashMap;
 use std::sync::Arc;
 use parking_lot::RwLock;
 
@@ -13,6 +12,7 @@ use crate::{
        vertices_data::{BlockItemVertices, ChunkVertices},
    },
    world::{
+       Aabb, ChunksManager,
        blocks::{block_behaviors::BlockBehaviorsState, block_registry},
        chunk::{
            NeighborsChunksGetter,
@@ -24,7 +24,8 @@ use crate::{
            },
            neighbors_chunks_data_getter::NeighborsChunksData,
        },
-       entities::EntityBase, light_engine::LightType, player::Camera, world_gen::WorldGen,
+       entities::{EntitiesManager, EntityBase},
+       light_engine::LightType, player::Camera, world_gen::WorldGen,
    }
 };
 
@@ -41,7 +42,7 @@ pub struct Chunk {
     pub visual_position: Vec3,
 
     pub data: Arc<ChunkData>,
-    //pub neighbors: RwLock<NeighborsChunksGetter>,
+    pub neighbors: RwLock<NeighborsChunksGetter>,
 
     pub content: RefCell<SingleThreadContent>,
 }
@@ -69,7 +70,7 @@ impl Chunk {
 
             data: if let Some(data) = chunk_data { data } else { Arc::new(ChunkData::new(position)) },
 
-            //neighbors: RwLock::new(NeighborsChunksGetter::EMPTY),
+            neighbors: RwLock::new(NeighborsChunksGetter::EMPTY),
 
             content: RefCell::new(SingleThreadContent {
                 renderer: ChunkMesh::new(),
@@ -85,7 +86,6 @@ impl Chunk {
     }
 
     pub fn draw(&self,
-        chunks_map: Arc<RwLock<HashMap<Vec3i, Option<Arc<Chunk>>>>>,
         camera: &Camera,
         renderer: &mut ChunksRenderer,
         dt: f32,
@@ -96,42 +96,100 @@ impl Chunk {
             content.inside_frustum = camera.chunk_inside_frustum(self.visual_position);
         }
 
-        if !content.inside_frustum {
-            return;
-        }
+        if !content.inside_frustum { return }
 
         if self.data.need_regen_mesh() {
             self.data.turn_off_flag(ChunkDataFlags::REGEN_MESH_FLAG);
 
-            renderer.gen_mesh(chunks_map, self.data.clone(), self.position);
+            renderer.gen_mesh(&self.neighbors.read(), self.data.clone(), self.position);
         }
 
         content.renderer.draw(dt, renderer);
     }
 
-    //pub fn set_neighbors(&self, chunks_map: Arc<RwLock<HashMap<Vec3i, Option<Arc<Chunk>>>>>) {
+    pub fn update_neighbors(chunk: Arc<Chunk>, chunks_manager: &ChunksManager) {
+        let neighbors = NeighborsChunksGetter::new(chunks_manager, chunk.position, true);
 
-    //}
+        if let Some(ref north) = neighbors.north { north.neighbors.write().south = Some(chunk.clone()) }
+        if let Some(ref south) = neighbors.south { south.neighbors.write().north = Some(chunk.clone()) }
+        if let Some(ref west) = neighbors.west { west.neighbors.write().east = Some(chunk.clone()) }
+        if let Some(ref east) = neighbors.east { east.neighbors.write().west = Some(chunk.clone()) }
+        if let Some(ref southwest) = neighbors.southwest { southwest.neighbors.write().northeast = Some(chunk.clone()) }
+        if let Some(ref southeast) = neighbors.southeast { southeast.neighbors.write().northwest = Some(chunk.clone()) }
+        if let Some(ref northwest) = neighbors.northwest { northwest.neighbors.write().southeast = Some(chunk.clone()) }
+        if let Some(ref northeast) = neighbors.northeast { northeast.neighbors.write().southwest = Some(chunk.clone()) }
 
-    //pub fn remove_logic(&self) {
-    //    let mut neighbors = self.neighbors.write();
+        *chunk.neighbors.write() = neighbors;
+    }
 
-    //    if let Some(ref mut north) = neighbors.north {
-    //        north.neighbors.write().south = None;
-    //    }
+    pub fn remove_logic(&self, entities_manager: &mut EntitiesManager) {
+        entities_manager.clear_entities_from_chunk(&mut self.content.borrow_mut().entities);
 
-    //    if let Some(ref mut south) = neighbors.south {
-    //        south.neighbors.write().north = None;
-    //    }
+        let neighbors = self.neighbors.write();
 
-//    if let Some(ref mut west) = neighbors.west {
-    //        west.neighbors.write().east = None;
-    //    }
+        if let Some(ref north) = neighbors.north { north.neighbors.write().south = None }
+        if let Some(ref south) = neighbors.south { south.neighbors.write().north = None }
+        if let Some(ref west) = neighbors.west { west.neighbors.write().east = None }
+        if let Some(ref east) = neighbors.east { east.neighbors.write().west = None }
+        if let Some(ref southwest) = neighbors.southwest { southwest.neighbors.write().northeast = None }
+        if let Some(ref southeast) = neighbors.southeast { southeast.neighbors.write().northwest = None }
+        if let Some(ref northwest) = neighbors.northwest { northwest.neighbors.write().southeast = None }
+        if let Some(ref northeast) = neighbors.northeast { northeast.neighbors.write().southwest = None }
+    }
 
-    //    if let Some(ref mut east) = neighbors.east {
-    //        east.neighbors.write().west = None;
-    //    }
-    //}
+    pub fn get_blocks_hitboxes(&self, cube: &Aabb, cubes_vec: &mut Vec<Aabb>) {
+        let x0 = cube.x0.floor() as i32;
+        let y0 = cube.y0.floor() as i32;
+        let z0 = cube.z0.floor() as i32;
+        let x1 = cube.x1.ceil() as i32;
+        let y1 = cube.y1.ceil() as i32;
+        let z1 = cube.z1.ceil() as i32;
+
+        cubes_vec.clear();
+
+        self.get_blocks_hitboxes_recursive(x0, y0, z0, x1, y1, z1, cubes_vec);
+    }
+
+    fn get_blocks_hitboxes_recursive(&self, x: i32, y: i32, z: i32, xmax: i32, ymax: i32, zmax: i32, cubes: &mut Vec<Aabb>) {
+        for x in x..xmax {
+        for y in y..ymax {
+        for z in z..zmax {
+            let global_coords = Vec3i::new(x, y, z).as_vec3();
+            let chunk_pos = math::get_chunk_pos(global_coords);
+
+            if chunk_pos != self.position {
+                if let Some(neighbor) = self.get_neighbor_chunk(chunk_pos) {
+                    neighbor.get_blocks_hitboxes_recursive(x, y, z, xmax, ymax, zmax, cubes);
+                }
+            }
+            else {
+                let chunk_block = math::get_chunk_block(chunk_pos, global_coords);
+
+                let id_state = self.data.get_block_id_state(chunk_block);
+
+                if let Some(ref collision_box) = block_registry::get().get(id_state).get_collision_box(id_state.state) {
+                    cubes.push(collision_box.clone_move(x as f32, y as f32, z as f32));
+                }
+            }
+        }
+        }
+        }
+    }
+
+    pub fn get_neighbor_chunk(&self, chunk_pos: Vec3i) -> Option<Arc<Chunk>> {
+        let pos = self.position;
+
+        if chunk_pos == Vec3i::new(pos.x, pos.y, pos.z + 1) { return self.neighbors.read().south.clone(); }
+        if chunk_pos == Vec3i::new(pos.x, pos.y, pos.z - 1) { return self.neighbors.read().north.clone(); }
+        if chunk_pos == Vec3i::new(pos.x - 1, pos.y, pos.z) { return self.neighbors.read().west.clone(); }
+        if chunk_pos == Vec3i::new(pos.x + 1, pos.y, pos.z) { return self.neighbors.read().east.clone(); }
+        if chunk_pos == Vec3i::new(pos.x - 1, pos.y, pos.z + 1) { return self.neighbors.read().southwest.clone(); }
+        if chunk_pos == Vec3i::new(pos.x + 1, pos.y, pos.z + 1) { return self.neighbors.read().southeast.clone(); }
+        if chunk_pos == Vec3i::new(pos.x - 1, pos.y, pos.z - 1) { return self.neighbors.read().northwest.clone(); }
+        if chunk_pos == Vec3i::new(pos.x + 1, pos.y, pos.z - 1) { return self.neighbors.read().northeast.clone(); }
+
+        return None;
+    }
 
     pub fn gen_mesh(mesh_result: &mut ChunkMeshResult) {
         let guard = mesh_result.chunk_data.read_guard();

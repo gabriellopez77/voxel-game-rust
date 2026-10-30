@@ -1,6 +1,6 @@
 #version 460 core
 
-#include "includes/globalTextures.glsl"
+#include "../includes/globalTextures.glsl"
 
 
 layout(location = 0) in vec2 TexCoords;

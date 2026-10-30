@@ -18,11 +18,11 @@ layout(location = 1) out vec2 TexCoords;
 layout(location = 2) out float Shade;
 layout(location = 3) out float AoLevel;
 layout(location = 4) out vec2 LightLevels;
-layout(location = 5) out float FogFactor;
+layout(location = 5) out vec2 FogResult;
 layout(location = 6) out flat uint DrawId;
 
 void main() {
-    vec4 viewSpace = globalUbo.camView * vec4(aVertex, 1.f);;
+    vec4 viewSpace = globalUbo.camView * vec4(aVertex, 1.f);
     gl_Position = globalUbo.camProj * viewSpace;
 
     Normal = aNormal;
@@ -30,6 +30,6 @@ void main() {
     Shade = extractShadingValue(aFlags) ? calculateShading(aNormal) : 1.0;
     AoLevel = extractAoLevels(aFlags);
     LightLevels = extractLightLevels(aLightLevels);
-    FogFactor = calculateFog(viewSpace.xyz);
+    FogResult = calculateFog(viewSpace.xyz);
     DrawId = uint(gl_DrawID);
 }

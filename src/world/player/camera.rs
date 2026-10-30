@@ -33,6 +33,9 @@ pub struct Camera {
     chunk_block: Vec3i,
     chunk_pos: Vec3i,
 
+    last_target: Vec3,
+    last_position: Vec3,
+
     target: Vec3,
     direction: Vec3,
     rot: Vec2,
@@ -56,6 +59,9 @@ impl Camera {
             position: Vec3::ZERO,
             chunk_block: Vec3i::ZERO,
             chunk_pos: Vec3i::ZERO,
+
+            last_target: Vec3::ZERO,
+            last_position: Vec3::ZERO,
 
             target: Vec3::ZERO,
             direction: Vec3::new(1.0, 0.0, 0.0),
@@ -110,25 +116,31 @@ impl Camera {
         self.is_underwater = if let Some(chunk) = planet.chunks_manager.get_chunk(self.chunk_pos) {
             *chunk.data.get_block_properties(self.chunk_block) == *block_registry::get().water_block.get_properties()
         } else { false };
+    }
 
-
+    pub fn update_matrices(&mut self, position: Vec3, target: Vec3) {
         if !self.view_changed { return }
 
-        self.view_matrix = Matrix4::look_at(self.position, self.target);
+        self.view_matrix = Matrix4::look_at(position, target);
         self.viewproj_matrix = self.projection_matrix * self.view_matrix;
         self.view_no_translate_matrix = self.view_matrix.remove_translation();
         self.update_frustum_planes();
     }
 
+    pub fn interpolate_matrices(&mut self, tick_alpha: f32) {
+        let position = Vec3::lerp(self.last_position, self.position, tick_alpha);
+        let target = Vec3::lerp(self.last_target, self.target, tick_alpha);
+
+        self.view_changed = true;
+        self.update_matrices(position, target);
+    }
+
     pub fn resize(&mut self, width: f32, height: f32) {
         self.view_changed = true;
 
-        self.view_matrix = Matrix4::look_at(self.position, self.target);
+        self.update_matrices(self.position, self.target);
         self.projection_matrix = Matrix4::perspective(70.0, width / height, 0.04, 1000.0);
-        self.viewproj_matrix = self.projection_matrix * self.view_matrix;
-        self.view_no_translate_matrix = self.view_matrix.remove_translation();
         self.first_person_projection_matrix = Matrix4::perspective(60.0, width / height, 0.04, 10.0);
-        self.update_frustum_planes();
     }
 
     pub fn chunk_inside_frustum(&self, visual_chunk_pos: Vec3) -> bool  {
@@ -149,7 +161,10 @@ impl Camera {
     }
 
     fn process_rotation(&mut self, new_pos: Vec3, camera_delta: Vec2, planet: &Planet) {
-        const SENSITIVYTY: f32 = 0.2;
+        self.last_target = self.target;
+        self.last_position = self.position;
+
+        const SENSITIVYTY: f32 = 0.25;
 
         let delta = camera_delta * SENSITIVYTY;
 
@@ -161,11 +176,7 @@ impl Camera {
 
         self.rot.y = self.rot.y.clamp(-89.0, 89.0);
 
-        self.direction = Vec3::new(
-            f32::to_radians(self.rot.x).cos() * f32::to_radians(self.rot.y).cos(),
-            f32::to_radians(self.rot.y).sin(),
-            f32::to_radians(self.rot.x).sin() * f32::to_radians(self.rot.y).cos()
-        ).normalized();
+        self.direction = Vec3::dir_from_rotation(self.rot).normalized();
 
         if last_rotate != self.rot || self.position != new_pos {
             self.view_changed = true;

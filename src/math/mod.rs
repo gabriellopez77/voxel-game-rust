@@ -17,7 +17,8 @@ pub mod quaternion;
 pub mod math;
 
 pub mod key_frame;
-
+pub mod transform;
+pub mod interpolated_transform;
 
 pub use {
     math::*,
@@ -39,4 +40,6 @@ pub use {
     quaternion::Quaternion,
 
     key_frame::KeyFrame,
+    transform::Transform,
+    interpolated_transform::InterporlatedTransform,
 };

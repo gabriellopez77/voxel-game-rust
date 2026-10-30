@@ -2,19 +2,12 @@ use std::collections::VecDeque;
 use std::fmt::Write;
 
 use crate::{
-    game::GameFlags,
-    math::{self, Color3b, Color4b, KeyFrame, Vec3, Vec3i},
-    render::{GlobalRenderer, UiRenderer},
-    ui::{
-        tools::{
-            text::TextInfos,
-            Slice, Sprite, Text, UiElement
-        },
-        ScreenResizeArgs, ScreenStartArgs, ScreenUpdateArgs
-    },
-    world::{
-        light_engine::{self, LightType},
-        Chunk,
+    game::GameFlags, math::{self, Color3b, Color4b, KeyFrame, Vec3, Vec3i}, render::{GlobalRenderer, UiRenderer}, ui::{
+        ScreenResizeArgs, ScreenStartArgs, ScreenUpdateArgs, tools::{
+            Slice, Sprite, Text, UiElement, text::TextInfos
+        }
+    }, world::{
+        Chunk, light_engine::{self, LightType}, sky::Sky,
     }
 };
 
@@ -24,15 +17,17 @@ pub struct DebugScreen {
 
     fps_text: Text,
 
-    global_staging_buffer_used_mb_text: Text,
-    global_staging_buffer_capacity_text: Text,
-
     player_chunk_pos_text: Text,
-    player_block_pos_text: Text,
     player_chunk_block_text: Text,
-
+    player_block_pos_text: Text,
     player_light_level_text: Text,
 
+    day_time_text: Text,
+    entities_count_text: Text,
+
+    draw_count_text: Text,
+    global_staging_buffer_used_mb_text: Text,
+    global_staging_buffer_capacity_text: Text,
 
     // ms graph
     min_ms_text: Text,
@@ -57,16 +52,17 @@ impl DebugScreen {
 
             fps_text: Text::new(),
 
-            global_staging_buffer_used_mb_text: Text::new(),
-            global_staging_buffer_capacity_text: Text::new(),
-
             player_chunk_pos_text: Text::new(),
-            player_block_pos_text: Text::new(),
             player_chunk_block_text: Text::new(),
-
+            player_block_pos_text: Text::new(),
             player_light_level_text: Text::new(),
 
+            day_time_text: Text::new(),
+            entities_count_text: Text::new(),
 
+            draw_count_text: Text::new(),
+            global_staging_buffer_used_mb_text: Text::new(),
+            global_staging_buffer_capacity_text: Text::new(),
 
 
             min_ms_text: Text::new(),
@@ -98,27 +94,41 @@ impl DebugScreen {
 
         self.player_chunk_pos_text.set_info(TextInfos::Font(args.resources.get_font("default")));
         self.player_chunk_pos_text.set_info(TextInfos::Background(Color3b::new(48, 48, 52)));
-        self.player_chunk_pos_text.set_pos(10.0, 9.0 * 2.0);
-        
-        self.player_block_pos_text.set_info(TextInfos::Font(args.resources.get_font("default")));
-        self.player_block_pos_text.set_info(TextInfos::Background(Color3b::new(48, 48, 52)));
-        self.player_block_pos_text.set_pos(10.0, 9.0 * 3.0);
+        self.player_chunk_pos_text.set_pos(10.0, 9.0 * 3.0);
 
         self.player_chunk_block_text.set_info(TextInfos::Font(args.resources.get_font("default")));
         self.player_chunk_block_text.set_info(TextInfos::Background(Color3b::new(48, 48, 52)));
-        self.player_chunk_block_text.set_pos(10.0, 9.0 * 4.0);
+        self.player_chunk_block_text.set_pos(10.0, 9.0 * 5.0);
+
+        self.player_block_pos_text.set_info(TextInfos::Font(args.resources.get_font("default")));
+        self.player_block_pos_text.set_info(TextInfos::Background(Color3b::new(48, 48, 52)));
+        self.player_block_pos_text.set_pos(10.0, 9.0 * 4.0);
 
         self.player_light_level_text.set_info(TextInfos::Font(args.resources.get_font("default")));
         self.player_light_level_text.set_info(TextInfos::Background(Color3b::new(48, 48, 52)));
-        self.player_light_level_text.set_pos(10.0, 9.0 * 5.0);
-        
+        self.player_light_level_text.set_pos(10.0, 9.0 * 6.0);
+
+
+        self.day_time_text.set_info(TextInfos::Font(args.resources.get_font("default")));
+        self.day_time_text.set_info(TextInfos::Background(Color3b::new(48, 48, 52)));
+        self.day_time_text.set_pos(10.0, 9.0 * 8.0);
+
+        self.entities_count_text.set_info(TextInfos::Font(args.resources.get_font("default")));
+        self.entities_count_text.set_info(TextInfos::Background(Color3b::new(48, 48, 52)));
+        self.entities_count_text.set_pos(10.0, 9.0 * 9.0);
+
+
+        self.draw_count_text.set_info(TextInfos::Font(args.resources.get_font("default")));
+        self.draw_count_text.set_info(TextInfos::Background(Color3b::new(48, 48, 52)));
+        self.draw_count_text.set_pos(10.0, 9.0 * 11.0);
+
         self.global_staging_buffer_used_mb_text.set_info(TextInfos::Font(args.resources.get_font("default")));
         self.global_staging_buffer_used_mb_text.set_info(TextInfos::Background(Color3b::new(48, 48, 52)));
-        self.global_staging_buffer_used_mb_text.set_pos(10.0, 28.0 + (9.0 * 4.0));
+        self.global_staging_buffer_used_mb_text.set_pos(10.0, 9.0 * 12.0);
 
         self.global_staging_buffer_capacity_text.set_info(TextInfos::Font(args.resources.get_font("default")));
         self.global_staging_buffer_capacity_text.set_info(TextInfos::Background(Color3b::new(48, 48, 52)));
-        self.global_staging_buffer_capacity_text.set_pos(10.0, 28.0 + (9.0 * 5.0));
+        self.global_staging_buffer_capacity_text.set_pos(10.0, 9.0 * 13.0);
 
 
 
@@ -156,15 +166,15 @@ impl DebugScreen {
                 let chunk_pos = math::get_chunk_pos(args.game.world.player.get_pos());
                 write!(text, "Chunk: {}, {}, {}", chunk_pos.x, chunk_pos.y, chunk_pos.z)
             });
-            
-            self.player_block_pos_text.set_text_delayed(args.dt, 0.1, |text| {
-                let block_pos = math::get_global_block(args.game.world.player.get_pos());
-                write!(text, "Block: {}, {}, {}", block_pos.x, block_pos.y, block_pos.z)
-            });
 
             self.player_chunk_block_text.set_text_delayed(args.dt, 0.1, |text| {
                 let block_pos = math::get_chunk_block(self.player_chunk, args.game.world.player.get_pos());
                 write!(text, "Chunk Block: {}, {}, {}", block_pos.x, block_pos.y, block_pos.z)
+            });
+
+            self.player_block_pos_text.set_text_delayed(args.dt, 0.1, |text| {
+                let block_pos = math::get_global_block(args.game.world.player.get_pos());
+                write!(text, "Block: {}, {}, {}", block_pos.x, block_pos.y, block_pos.z)
             });
 
             self.player_light_level_text.set_text_delayed(args.dt, 0.1, |text| {
@@ -175,14 +185,30 @@ impl DebugScreen {
                     light_engine::get_level(level, LightType::Block)
                 )
             });
+
+            self.day_time_text.set_text_delayed(args.dt, 0.1, |text| {
+                let sky = &args.game.world.sky;
+                write!(text, "Day Time: {:02}:{:02} ({:.0})", sky.get_time_minutes() as i32, sky.get_time_seconds() as i32, sky.get_time())
+            });
+
+            self.entities_count_text.set_text_delayed(args.dt, 0.1, |text| {
+                write!(text, "Entities Count: {}", args.game.world.entities_manager.get_entities_count())
+            });
         }
 
         self.fps_text.set_text_delayed(args.dt, 0.5, |text| { write!(text, "Fps: {}", (1.0 / args.dt) as i32) });
-        self.global_staging_buffer_used_mb_text.set_text_delayed(args.dt, 0.1, |text| {
-            write!(text, "Global Staging Buffer Used MB: {:.1}", args.game.global_renderer.app.get_staging_buffer_used_mb())
+
+
+        self.draw_count_text.set_text_delayed(args.dt, 0.1, |text| {
+            write!(text, "Draw Count: {}", args.game.global_renderer.get_draw_count())
         });
+
+        self.global_staging_buffer_used_mb_text.set_text_delayed(args.dt, 0.1, |text| {
+            write!(text, "GSB Used MB: {:.1}", args.game.global_renderer.app.get_staging_buffer_used_mb())
+        });
+
         self.global_staging_buffer_capacity_text.set_text_delayed(args.dt, 0.1, |text| {
-            write!(text, "Global Staging Buffer Capacity MB: {:.1}", args.game.global_renderer.app.get_staging_buffer_capacity_mb())
+            write!(text, "GSB Capacity MB: {:.1}", args.game.global_renderer.app.get_staging_buffer_capacity_mb())
         });
 
 
@@ -246,10 +272,14 @@ impl DebugScreen {
     pub fn draw(&mut self, renderer: &mut UiRenderer, global_renderer: &mut GlobalRenderer) {
         if self.in_world {
             self.player_chunk_pos_text.draw(renderer);
-            self.player_block_pos_text.draw(renderer);
             self.player_chunk_block_text.draw(renderer);
+            self.player_block_pos_text.draw(renderer);
             self.player_light_level_text.draw(renderer);
+            self.day_time_text.draw(renderer);
+            self.entities_count_text.draw(renderer);
 
+
+            // player chunk and subchunk indicator
             let player_chunk_pos = self.player_chunk.as_vec3() * Chunk::CHUNK_SIZEF;
 
             global_renderer.draw_outline_cube(
@@ -261,13 +291,15 @@ impl DebugScreen {
             for i in 0..Chunk::SUB_CHUNK_COUNT {
                 global_renderer.draw_outline_cube(
                     Vec3::new(player_chunk_pos.x, Chunk::SUB_CHUNK_SIZE.y as f32 * i as f32, player_chunk_pos.z),
-                    Chunk::SUB_CHUNK_SIZE.as_vec3(),
+                    Vec3::new(Chunk::CHUNK_SIZEF.x, 0.0, Chunk::CHUNK_SIZEF.z),
                     Color4b::new(0, 0, 230, 255)
                 );
             }
         }
 
         self.fps_text.draw(renderer);
+
+        self.draw_count_text.draw(renderer);
         self.global_staging_buffer_used_mb_text.draw(renderer);
         self.global_staging_buffer_capacity_text.draw(renderer);
 

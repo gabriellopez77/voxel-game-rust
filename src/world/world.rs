@@ -21,7 +21,17 @@ pub struct WorldUpdateArgs<'a> {
     pub events_queue: &'a mut VecDeque<GameEvents>,
     pub inputs: &'a mut Inputs,
     pub dt: f32,
-    pub time: f32,
+    pub tick: u32,
+    pub current_screen_id: ScreensId,
+    pub resources: &'a mut ResourcesManager,
+    pub game_state: GameStates,
+    pub game_flags: GameFlags,
+}
+
+pub struct WorldTickArgs<'a> {
+    pub events_queue: &'a mut VecDeque<GameEvents>,
+    pub inputs: &'a mut Inputs,
+    pub tick: u32,
     pub current_screen_id: ScreensId,
     pub resources: &'a mut ResourcesManager,
     pub game_state: GameStates,
@@ -67,6 +77,14 @@ impl World {
     }
 
     pub fn update(&mut self, args: &mut WorldUpdateArgs) {
+        if args.game_flags.contains(GameFlags::PAUSED) {
+            return;
+        }
+
+        self.sky.update(args.dt, &self.player.camera, self.planet.render_distance);
+    }
+
+    pub fn tick(&mut self, args: &mut WorldTickArgs) {
         if args.game_state == GameStates::Loading {
             self.planet.chunks_manager.process_load_chunks();
 
@@ -85,30 +103,26 @@ impl World {
             return;
         }
 
-        self.player.update(args, &self.planet, &mut self.particles_manager, &mut self.entities_manager);
-
-        self.sky.update(args.dt, &self.player.camera, self.planet.render_distance);
-
-        self.planet.update(self.player.get_pos());
-
-        self.particles_manager.update(args.dt, args.resources, &self.planet);
-        self.entities_manager.update(args.dt, args.resources, &mut self.planet, &mut self.particles_manager);
+        self.player.tick(args, &self.planet, &mut self.particles_manager, &mut self.entities_manager);
+        self.planet.tick(self.player.get_pos(), &mut self.entities_manager);
+        self.entities_manager.tick(args.tick, args.resources, &mut self.planet, &mut self.particles_manager);
+        self.particles_manager.tick(args.resources, &self.planet);
     }
 
-    pub fn draw(&mut self, dt: f32, time: f32, global_renderer: &mut GlobalRenderer) {
+    pub fn draw(&mut self, tick_alpha: f32, dt: f32, global_renderer: &mut GlobalRenderer) {
         self.chunks_renderer.process_mesh_gen();
 
         self.sky.draw(global_renderer);
 
-        self.player.draw(&mut self.entities_manager.renderer, global_renderer);
+        self.player.draw(tick_alpha, &mut self.entities_manager.renderer, global_renderer);
 
         self.planet.draw(dt, &self.player.camera, &mut self.chunks_renderer);
-        self.particles_manager.draw(global_renderer, self.player.camera.get_rot());
+        self.particles_manager.draw(tick_alpha, global_renderer, self.player.camera.get_rot());
 
         self.player.camera.view_changed = false;
 
         self.chunks_renderer.draw(global_renderer);
-        self.entities_manager.draw(&self.planet.chunks_manager, global_renderer);
+        self.entities_manager.draw(tick_alpha, &self.planet.chunks_manager, global_renderer);
 
 
 
@@ -119,27 +133,32 @@ impl World {
         ubo.data.cam_viewproj.0 = self.player.camera.viewproj_matrix;
         ubo.data.cam_view_no_translate.0 = self.player.camera.view_no_translate_matrix;
         ubo.data.cam_proj.0 = self.player.camera.projection_matrix;
+
         ubo.data.first_person_proj.0 = self.player.camera.first_person_projection_matrix;
 
         // sky
-        ubo.data.fog_distance = self.sky.fog_norm_distance;
-        ubo.data.fog_density = self.sky.fog_density;
-        ubo.data.fog_enable = self.sky.fog_enabled as i32;
+        ubo.data.sun_azimuty_color.0 = self.sky.sun_azimuty_color.normalized();
         ubo.data.sky_color.0 = self.sky.sky_color.normalized();
-        ubo.data.fog_color.0 = self.sky.fog_color.normalized();
-        ubo.data.clouds_color.0 = self.sky.clouds_color.normalized();
         ubo.data.light_color.0 = self.sky.light_color.normalized();
         ubo.data.darkness_color.0 = self.sky.darkness_color.normalized();
         ubo.data.ambient_color.0 = self.sky.ambient_color.normalized();
+
+        // clouds
+        ubo.data.clouds_color.0 = self.sky.clouds.color.normalized();
+        ubo.data.clouds_distance = self.sky.clouds.distance;
+        ubo.data.clouds_fog_density = self.sky.clouds.fog_density;
+
+        ubo.data.fog_color.0 = self.sky.fog_color.normalized();
+        ubo.data.fog_distance = self.sky.fog_norm_distance;
+        ubo.data.fog_density = self.sky.fog_density;
+        ubo.data.fog_enable = self.sky.fog_enabled as u32;
 
         // world
         ubo.data.render_distance = self.planet.render_distance as f32;
     }
 
     pub fn cleanup(&mut self, global_renderer: &mut GlobalRenderer) {
-        self.planet.cleanup(&mut self.chunks_renderer);
         self.planet.stop();
-        self.player.cleanup();
 
         self.chunks_renderer.stop_mesh_worker();
         self.chunks_renderer.cleanup(global_renderer);
@@ -148,13 +167,14 @@ impl World {
     pub fn leave(&mut self) {
         self.player.reset();
 
-        self.planet.cleanup(&mut self.chunks_renderer);
+        self.entities_manager.clear_entities();
+        self.planet.cleanup(&mut self.chunks_renderer, &mut self.entities_manager);
         self.chunks_renderer.clean_worker();
 
         self.particles_manager.reset();
     }
 
     pub fn load(&mut self) {
-        self.planet.load_chunks(self.player.get_pos());
+        self.planet.load_chunks(self.player.get_pos(), &mut self.entities_manager);
     }
 }

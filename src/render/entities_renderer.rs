@@ -1,7 +1,8 @@
 use std::{cell::RefCell, rc::Rc};
 
 use crate::{
-    math::Matrix4, render::{
+    math::Matrix4,
+    render::{
         GlobalRenderer, Material, Mesh,
         core::raw_buffer::{BufferFlags, BufferResizeMode},
         vertices_data::{

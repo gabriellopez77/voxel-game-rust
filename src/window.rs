@@ -64,9 +64,6 @@ impl Window {
         let mut last_frame = 0.0f32;
 
         while !self.window.should_close() {
-            // update keyboard and mouse inupts
-            inputs.new_frame();
-
             // poll window events
             self.glfw_instance.poll_events();
 
@@ -98,6 +95,9 @@ impl Window {
                 }
             }
 
+            // update keyboard and mouse inupts
+            inputs.new_frame();
+
             // calculate delta time
             let time = self.glfw_instance.get_time() as f32;
             let dt = time - last_frame;
@@ -113,9 +113,11 @@ impl Window {
             }
 
             game.update(dt, time, self, &mut inputs);
-            game.render(dt, time, &mut imgui);
+            game.render(dt, &mut imgui);
+
 
             vulkan_app.end_frame();
+            inputs.end_frame();
         }
 
         game.cleanup(vulkan_app);

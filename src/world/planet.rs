@@ -49,14 +49,14 @@ impl Planet {
         self.chunks_manager.stop();
     }
 
-    pub fn cleanup(&mut self, chunks_renderer: &mut ChunksRenderer) {
-        self.chunks_manager.cleanup(chunks_renderer);
+    pub fn cleanup(&mut self, chunks_renderer: &mut ChunksRenderer, entities_manager: &mut EntitiesManager) {
+        self.chunks_manager.cleanup(chunks_renderer, entities_manager);
     }
 
-    pub fn update(&mut self, player_pos: Vec3) {
+    pub fn tick(&mut self, player_pos: Vec3, entities_manager: &mut EntitiesManager) {
         let player_chunk_pos = math::get_chunk_pos(player_pos);
 
-        self.chunks_manager.update(player_chunk_pos);
+        self.chunks_manager.tick(player_chunk_pos, entities_manager);
     }
 
     pub fn draw(&mut self, dt: f32, camera: &Camera, chunks_renderer: &mut ChunksRenderer) {
@@ -101,7 +101,10 @@ impl Planet {
             (chunk.position * Chunk::CHUNK_SIZE + chunk_block).as_vec3()
         ));
 
+        //for i in 0..10_000 {
+
         entities_manager.add_entity(ItemDrop::new_from_block_break(chunk.visual_position + chunk_block.as_vec3(), old_block));
+        //}
     }
 
     pub fn get_blocks_hitboxes(&self, aabb: &Aabb, vec: &mut Vec<Aabb>) {
@@ -148,7 +151,7 @@ impl Planet {
         }
     }
 
-    // gemini code with some adjustments
+    /// AI CODE + ADJUSTMENTS
     pub fn iterate_over_blocks_raycast(&self,
         ray_origin: Vec3,
         ray_dir: Vec3,
@@ -241,10 +244,10 @@ impl Planet {
         }
     }
 
-    pub fn load_chunks(&mut self, player_pos: Vec3) {
+    pub fn load_chunks(&mut self, player_pos: Vec3, entities_manager: &mut EntitiesManager) {
         let chunk_pos = math::get_chunk_pos(player_pos);
 
-        self.chunks_manager.load_chunks(chunk_pos);
+        self.chunks_manager.load_chunks(chunk_pos, entities_manager);
     }
 
     fn change_block_logic(&self,

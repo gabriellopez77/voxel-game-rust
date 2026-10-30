@@ -193,25 +193,33 @@ pub struct GlobalUboData {
     pub ui_proj: AlignedMatrix,
     pub ui_pixel_scale: f32,
 
-    // camera
+    // global camera
     pub cam_proj: AlignedMatrix,
     pub cam_view: AlignedMatrix,
     pub cam_viewproj: AlignedMatrix,
     pub cam_view_no_translate: AlignedMatrix,
 
-    // firstPerson
+    // first person
     pub first_person_proj: AlignedMatrix,
 
     // world
+    pub sun_azimuty_color: AlignedVec3,
     pub sky_color: AlignedVec3,
-    pub fog_color: AlignedVec3,
     pub light_color: AlignedVec3,
     pub darkness_color: AlignedVec3,
     pub ambient_color: AlignedVec3,
+
+    // clouds
     pub clouds_color: AlignedVec3,
+    pub clouds_distance: f32,
+    pub clouds_fog_density: f32,
+
+    // fog
+    pub fog_color: AlignedVec3,
     pub fog_distance: f32,
     pub fog_density: f32,
-    pub fog_enable: i32,
+    pub fog_enable: u32,
+
     pub render_distance: f32,
 }
 

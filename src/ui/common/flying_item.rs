@@ -1,4 +1,13 @@
-use crate::{render::UiRenderer, ui::{ScreenStartArgs, screens::ui_common::UiCommonUpdateArgs, tools::{UiElement, inventory::SlotData}}, world::player::player_inventory::SlotType};
+use crate::{
+    render::UiRenderer,
+    ui::{
+        ScreenStartArgs,
+        screens::ui_common::UiCommonUpdateArgs,
+        tools::{UiElement, inventory::SlotData}
+    },
+    world::player::player_inventory::SlotType
+};
+
 
 pub struct FlyingItem {
     item: SlotData,

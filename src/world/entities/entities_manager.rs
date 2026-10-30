@@ -1,17 +1,16 @@
 use crate::{
-    math,
+    math::{self, Vec3i},
     render::{EntitiesRenderer, GlobalRenderer},
     resources::ResourcesManager,
     world::{
-        Planet,
-        ChunksManager,
+        Chunk, ChunksManager, Planet, Aabb,
         chunk::chunk_data::ChunkDataReadBehavior,
         entities::{EntityBase, EntityUpdateArgs},
         light_engine::{self, LightType},
         particles::ParticlesManager
     }
 };
-use crate::world::Aabb;
+
 
 pub struct EntitiesManager {
     pub renderer: EntitiesRenderer,
@@ -21,6 +20,8 @@ pub struct EntitiesManager {
     non_chunk_entities: Vec<Box<dyn EntityBase>>,
 
     cubes_vec: Vec<Aabb>,
+
+    entities_count: i32,
 }
 
 impl EntitiesManager {
@@ -33,28 +34,34 @@ impl EntitiesManager {
             non_chunk_entities: Vec::new(),
 
             cubes_vec: Vec::new(),
+
+            entities_count: 0,
         }
     }
+
+    pub fn get_entities_count(&self) -> i32 { self.entities_count }
 
     pub fn start(&mut self, global_renderer: &GlobalRenderer) {
         self.renderer.start(global_renderer);
     }
 
-    pub fn update(&mut self,
-        dt: f32,
+    pub fn tick(&mut self,
+        tick: u32,
         resources: &mut ResourcesManager,
         planet: &mut Planet,
-        particles_manager: &mut ParticlesManager,
+        particles_manager: &mut ParticlesManager
     ) {
         let chunks = planet.chunks_manager.get_ordered_chunks_list();
 
         while let Some(mut entity) = self.add_queue.pop() {
             let chunk_pos = math::get_chunk_pos(entity.get_properties().aabb.get_min());
+            entity.start(resources);
 
             if let Some(chunk) = planet.chunks_manager.get_chunk(chunk_pos) {
-                entity.start(resources);
-
                 chunk.content.borrow_mut().entities.push(entity);
+            }
+            else {
+                self.non_chunk_entities.push(entity);
             }
         }
 
@@ -64,28 +71,19 @@ impl EntitiesManager {
             for i in (0..content.entities.len()).rev() {
                 if content.entities[i].get_properties().need_removed {
                     content.entities.swap_remove(i);
+                    self.entities_count -= 1;
 
                     continue;
                 }
 
-
-                let last_chunk_pos = math::get_chunk_pos(content.entities[i].get_properties().aabb.get_min());
-
-                let mut args = EntityUpdateArgs {
-                    dt,
-                    chunk: Some(chunk),
+                let (last_chunk_pos, new_chunk_pos) = Self::tick_logic(
+                    &mut content.entities[i],
+                    tick,
+                    Some(chunk),
                     planet,
                     particles_manager,
-                    cubes_vec: &mut self.cubes_vec,
-                };
-
-                content.entities[i].update(&mut args);
-
-                let global_pos = content.entities[i].get_properties().aabb.get_min();
-                let new_chunk_pos = math::get_chunk_pos(global_pos);
-                let chunk_block = math::get_chunk_block(new_chunk_pos, global_pos);
-
-                content.entities[i].get_properties().light_level = chunk.data.get_light(chunk_block, LightType::Both);
+                    &mut self.cubes_vec
+                );
 
                 // the entity has changed of chunk
                 if last_chunk_pos != new_chunk_pos {
@@ -99,28 +97,22 @@ impl EntitiesManager {
             }
         }
 
-
         for i in (0..self.non_chunk_entities.len()).rev() {
             if self.non_chunk_entities[i].get_properties().need_removed {
                 self.non_chunk_entities.swap_remove(i);
+                self.entities_count -= 1;
 
                 continue;
             }
 
-            let last_chunk_pos = math::get_chunk_pos(self.non_chunk_entities[i].get_properties().aabb.get_min());
-
-            let mut args = EntityUpdateArgs {
-                dt,
-                chunk: None,
+            let (last_chunk_pos, new_chunk_pos) = Self::tick_logic(
+                &mut self.non_chunk_entities[i],
+                tick,
+                None,
                 planet,
                 particles_manager,
-                cubes_vec: &mut self.cubes_vec,
-            };
-
-            self.non_chunk_entities[i].update(&mut args);
-            self.non_chunk_entities[i].get_properties().light_level = light_engine::MAX_BOTH_LEVEL;
-
-            let new_chunk_pos = math::get_chunk_pos(self.non_chunk_entities[i].get_properties().aabb.get_min());
+                &mut self.cubes_vec
+            );
 
             // the entity has changed of chunk
             if last_chunk_pos != new_chunk_pos {
@@ -132,6 +124,7 @@ impl EntitiesManager {
     }
 
     pub fn draw(&mut self,
+        tick_alpha: f32,
         chunks_manager: &ChunksManager,
         global_renderer: &mut GlobalRenderer
     ) {
@@ -143,14 +136,14 @@ impl EntitiesManager {
             if !ch.inside_frustum { continue }
 
             for entity in &mut ch.entities {
-                entity.draw(&mut self.renderer);
+                entity.draw(tick_alpha, &mut self.renderer);
             }
         }
 
         for entity in &mut self.non_chunk_entities {
-            entity.draw(&mut self.renderer);
+            entity.draw(tick_alpha, &mut self.renderer);
         }
-        
+
         self.renderer.draw(global_renderer);
     }
 
@@ -159,5 +152,54 @@ impl EntitiesManager {
         T: EntityBase, for<'a> T: 'a
     {
         self.add_queue.push(Box::new(entity));
+        self.entities_count += 1;
+    }
+
+    pub fn clear_entities(&mut self) {
+        self.entities_count -= self.non_chunk_entities.len() as i32;
+
+        self.non_chunk_entities.clear();
+    }
+
+    pub fn clear_entities_from_chunk(&mut self, entities: &mut Vec<Box<dyn EntityBase>>) {
+        self.entities_count -= entities.len() as i32;
+
+        entities.clear();
+    }
+
+    fn tick_logic(
+        entity: &mut Box<dyn EntityBase>,
+        tick: u32,
+        chunk: Option<&Chunk>,
+        planet: &Planet,
+        particles_manager: &mut ParticlesManager,
+        cubes_vec: &mut Vec<Aabb>,
+    ) -> (Vec3i, Vec3i) {
+        let last_chunk_pos = math::get_chunk_pos(entity.get_properties().aabb.get_min());
+
+        let mut args = EntityUpdateArgs {
+            tick,
+            chunk: chunk.clone(),
+            planet,
+            particles_manager,
+            cubes_vec,
+        };
+
+        entity.get_properties().transform.new_frame();
+        entity.tick(&mut args);
+
+        let global_pos = entity.get_properties().aabb.get_min();
+        let new_chunk_pos = math::get_chunk_pos(global_pos);
+
+        if let Some(chunk) = chunk {
+            let chunk_block = math::get_chunk_block(new_chunk_pos, global_pos);
+
+            entity.get_properties().light_level = chunk.data.get_light(chunk_block, LightType::Both);
+        }
+        else {
+            entity.get_properties().light_level = light_engine::MIN_LEVEL;
+        }
+
+        return (last_chunk_pos, new_chunk_pos);
     }
 }

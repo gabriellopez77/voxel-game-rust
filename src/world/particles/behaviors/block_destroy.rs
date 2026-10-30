@@ -1,8 +1,7 @@
 use rand::RngExt;
 
 use crate::{
-    math::{self, Vec2, Vec3},
-    world::{
+    game::Game, math::{self, Vec2, Vec3}, world::{
         Chunk, blocks::{BlockIdState, block_registry},
         particles::{
             ParticlesBehavior,
@@ -27,8 +26,8 @@ impl BlockDestroyBehavior {
         //let now = std::time::Instant::now();
         for _ in 0..20 {
             let mut p = ParticlesInfo::default();
-            p.life = rand::rng().random_range(0.4..1.5);
-            p.size = Vec2::from1(rand::rng().random_range(0.1..=0.2));
+            p.life = rand::rng().random_range(math::ticks_from_seconds(0.4)..math::ticks_from_seconds(1.5));
+            p.transform.set_scale(Vec3::from1(rand::rng().random_range(0.1..=0.2)));
 
             let uv_offsetx = rand::rng().random_range(0.0..=(tex_size.x - SCALE));
             let uv_offsety = rand::rng().random_range(0.0..=(tex_size.y - SCALE));
@@ -40,13 +39,13 @@ impl BlockDestroyBehavior {
             p.uv = p.uv.normalized(world_tex_size);
 
             let rand_pos = Vec3::new(
-                rand::rng().random_range(0.0..=(1.0 - (p.size.x / 2.0))),
-                rand::rng().random_range(0.0..=(1.0 - (p.size.x / 2.0))),
-                rand::rng().random_range(0.0..=(1.0 - (p.size.x / 2.0))),
+                rand::rng().random_range(0.0..=(1.0 - (p.transform.get_scale().x / 2.0))),
+                rand::rng().random_range(0.0..=(1.0 - (p.transform.get_scale().y / 2.0))),
+                rand::rng().random_range(0.0..=(1.0 - (p.transform.get_scale().z / 2.0))),
             );
 
             p.velocity = ((block_pos + rand_pos) - (block_pos + 0.5)).normalized() * 4.0;
-            p.position = block_pos + rand_pos;
+            p.transform.set_position(block_pos + rand_pos);
 
             args.create_particle(p);
         }
@@ -54,16 +53,21 @@ impl BlockDestroyBehavior {
 }
 
 impl ParticlesBehavior for BlockDestroyBehavior {
-    fn update(&self, particle: &mut ParticlesInfo, dt: f32, chunk: Option<&Chunk>) {
-        particle.update_velocity_x(ParticlesInfo::FRICTION, dt);
-        particle.add_gravity(dt);
-        particle.update_velocity_z(ParticlesInfo::FRICTION, dt);
+    fn tick(&self, particle: &mut ParticlesInfo, chunk: Option<&Chunk>) {
+        particle.update_velocity_x(ParticlesInfo::FRICTION);
+        particle.add_gravity();
+        particle.update_velocity_z(ParticlesInfo::FRICTION);
 
-        particle.update_position(dt);
+        particle.update_position();
 
-        if particle.life < 0.3 {
-            particle.size.x = math::lerp(0.0, particle.size.x, particle.life / 0.3);
-            particle.size.y = math::lerp(0.0, particle.size.y, particle.life / 0.3);
+        const MIN_LIFE: u32 = math::ticks_from_seconds(0.3);
+
+        if particle.life < MIN_LIFE {
+            particle.transform.set_scale(Vec3::lerp(
+                Vec3::ZERO,
+                particle.transform.get_scale(),
+                particle.life as f32 / MIN_LIFE as f32)
+            );
         }
     }
 }

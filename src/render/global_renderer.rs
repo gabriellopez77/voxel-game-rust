@@ -48,6 +48,8 @@ pub struct GlobalRenderer {
 
     pub shaders_compiler: ShadersCompiler,
 
+    draw_count: i32,
+
     outline_cubes_renderer: Option<(Mesh, Rc<RefCell<Material>>)>,
     outline_cubes_instance_data: Vec<OutlineCubeVertices>,
 
@@ -83,6 +85,8 @@ impl GlobalRenderer {
             global_descriptor: DescriptorSet::new(),
 
             shaders_compiler: ShadersCompiler::new(),
+
+            draw_count: 0,
 
             outline_cubes_renderer: None,
             outline_cubes_instance_data: Vec::new(),
@@ -158,7 +162,7 @@ impl GlobalRenderer {
             self.default_materials.insert("chunksAlpha", Rc::new(RefCell::new(material)));
         }
         {
-            let mut material = self.create_material(r"ui\sprites", MaterialType::Ui);
+            let mut material = self.create_material("ui/sprites", MaterialType::Ui);
             material.set_blend(true);
             material.set_depth_test(false);
             material.set_attributes_info(*VertexAttribInfo::default()
@@ -172,10 +176,10 @@ impl GlobalRenderer {
                 .add_attribute(vk::Format::R8_UINT, offset_of!(SpritesVertices, texture_idx))
             );
 
-            self.default_materials.insert("ui_sprites", Rc::new(RefCell::new(material)));
+            self.default_materials.insert("ui/sprites", Rc::new(RefCell::new(material)));
         }
         {
-            let mut material = self.create_material(r"ui\text", MaterialType::Ui);
+            let mut material = self.create_material("ui/text", MaterialType::Ui);
             material.set_blend(true);
             material.set_depth_test(false);
             material.set_attributes_info(*VertexAttribInfo::default()
@@ -189,10 +193,10 @@ impl GlobalRenderer {
                 .add_attribute(vk::Format::R8G8B8_UINT, offset_of!(TextVertices, color))
             );
 
-            self.default_materials.insert("ui_text", Rc::new(RefCell::new(material)));
+            self.default_materials.insert("ui/text", Rc::new(RefCell::new(material)));
         }
         {
-            let mut material = self.create_material(r"clouds", MaterialType::Alpha);
+            let mut material = self.create_material("sky/clouds", MaterialType::Alpha);
             material.set_blend(true);
             material.set_attributes_info(*VertexAttribInfo::default()
                 .add_vertex(7 * size_of::<i8>(), false)
@@ -207,14 +211,14 @@ impl GlobalRenderer {
             self.default_materials.insert("clouds", Rc::new(RefCell::new(material)));
         }
         {
-            let mut material = self.create_material(r"skyDome", MaterialType::Sky);
+            let mut material = self.create_material("sky/dome", MaterialType::Sky);
             material.set_depth_test(false);
             material.set_attributes_info(*VertexAttribInfo::default()
                 .add_vertex(size_of::<Vec3>(), false)
                 .add_attribute(vk::Format::R32G32B32_SFLOAT, 0)
             );
 
-            self.default_materials.insert("skyDome", Rc::new(RefCell::new(material)));
+            self.default_materials.insert("sky/dome", Rc::new(RefCell::new(material)));
         }
         {
             let mut material = self.create_material(r"blockSelection", MaterialType::Alpha);
@@ -229,7 +233,7 @@ impl GlobalRenderer {
             self.default_materials.insert("blockSelection", Rc::new(RefCell::new(material)));
         }
         {
-            let mut material = self.create_material(r"skyBodies", MaterialType::Sky);
+            let mut material = self.create_material("sky/celestialBodies", MaterialType::Sky);
             material.set_blend(true);
             material.set_depth_test(false);
             material.set_attributes_info(*VertexAttribInfo::default()
@@ -242,7 +246,7 @@ impl GlobalRenderer {
                 .add_attribute(vk::Format::R32G32B32A32_SFLOAT, offset_of!(SkyBodiesVertices, color))
             );
 
-            self.default_materials.insert("skyBodies", Rc::new(RefCell::new(material)));
+            self.default_materials.insert("sky/celestialBodies", Rc::new(RefCell::new(material)));
         }
         {
             let mut material = self.create_material(r"particles", MaterialType::Particle);
@@ -327,6 +331,17 @@ impl GlobalRenderer {
             mesh.create_instance_buffer(size_of::<OutlineCubeVertices>(), None, BufferFlags::VRAM);
             self.outline_cubes_renderer = Some((mesh, material));
         }
+        {
+            let mut material = self.create_material("sky/sunAzimuty", MaterialType::Sky);
+            material.set_depth_test(false);
+            material.set_blend(true);
+            material.set_attributes_info(*VertexAttribInfo::default()
+                .add_vertex(size_of::<Vec3>(), false)
+                .add_attribute(vk::Format::R32G32B32_SFLOAT, 0)
+            );
+
+            self.default_materials.insert("sky/sunAzimuty", Rc::new(RefCell::new(material)));
+        }
     }
 
     pub fn cleanup(&mut self) {
@@ -348,27 +363,14 @@ impl GlobalRenderer {
     //    }
     //}
 
-    pub fn create_mesh_and_get_material(&self, name: &'static str) -> (Mesh, Rc<RefCell<Material>>) {
-        (self.create_mesh(), self.get_material(name))
-    }
+    pub fn get_material(&self, name: &'static str) -> Rc<RefCell<Material>> { self.default_materials.get(name).unwrap().clone() }
+    pub fn get_draw_count(&self) -> i32 { self.draw_count }
 
-    pub fn create_mesh(&self) -> Mesh {
-        Mesh::new(self.app.clone())
-    }
+    pub fn create_mesh_and_get_material(&self, name: &'static str) -> (Mesh, Rc<RefCell<Material>>) { (self.create_mesh(), self.get_material(name)) }
+    pub fn create_mesh(&self) -> Mesh { Mesh::new(self.app.clone()) }
+    pub fn create_multi_mesh(&self, vertices_size: usize) -> MultiMesh { MultiMesh::new(self.app.clone(), vertices_size) }
+    pub fn create_material(&self, name: &'static str, material_type: MaterialType) -> Material { Material::new(self.app.clone(), name, material_type) }
 
-    pub fn create_multi_mesh(&self, vertices_size: usize) -> MultiMesh {
-        MultiMesh::new(self.app.clone(), vertices_size)
-    }
-
-    pub fn create_material(&self, name: &'static str, material_type: MaterialType) -> Material {
-        Material::new(self.app.clone(), name, material_type)
-    }
-
-    pub fn get_material(&self, name: &'static str) -> Rc<RefCell<Material>> {
-        self.default_materials.get(name).unwrap().clone()
-    }
-
-// https://share.google/aimode/Jw7USlki74S3AGQJZ
 
     pub fn set_push_constant<T>(&mut self, offset: usize, data: *const T) {
         let size = size_of::<T>();
@@ -455,6 +457,10 @@ impl GlobalRenderer {
     }
 
     pub fn end(&mut self) {
+        self.draw_count = 0;
+
+        self.global_ubo.flush_all_data();
+
         self.app.render_pass_begin();
 
         {
@@ -467,24 +473,25 @@ impl GlobalRenderer {
             self.outline_cubes_instance_data = instance_data;
 
         }
-        //let now = std::time::Instant::now();
+
+        let mut draw_count = 0;
+
         self.opaque_draw_list.sort();
         self.alpha_draw_list.sort();
-        //println!("{}", now.elapsed().as_micros());
 
-        //let now = std::time::Instant::now();
-        self.render(&self.sky_draw_list);
-        self.render(&self.chunks_opaque_draw_list);
-        self.render(&self.opaque_draw_list);
-        self.render(&self.alpha_draw_list);
-        self.render(&self.particle_draw_list);
-        self.render(&self.chunks_alpha_draw_list);
-        self.render(&self.first_person_draw_list);
-        self.render(&self.ui_draw_list);
-        //println!("{}", now.elapsed().as_micros());
+        self.render(&self.sky_draw_list, &mut draw_count);
+        self.render(&self.chunks_opaque_draw_list, &mut draw_count);
+        self.render(&self.opaque_draw_list, &mut draw_count);
+        self.render(&self.alpha_draw_list, &mut draw_count);
+        self.render(&self.particle_draw_list, &mut draw_count);
+        self.render(&self.chunks_alpha_draw_list, &mut draw_count);
+        self.render(&self.first_person_draw_list, &mut draw_count);
+        self.render(&self.ui_draw_list, &mut draw_count);
+
+        self.draw_count = draw_count;
     }
 
-    fn render(&self, draw_list: &Vec<DrawInfo>) {
+    fn render(&self, draw_list: &Vec<DrawInfo>, draw_count: &mut i32) {
         let mut current_pipeline = vk::Pipeline::null();
         let mut current_pipeline_layout = vk::PipelineLayout::null();
         let mut current_descriptor_sets = [vk::DescriptorSet::null(); vkutl::MAX_DESCRIPTORS_BINDING_COUNT];
@@ -578,8 +585,9 @@ impl GlobalRenderer {
                         draw_count,
                         size_of::<vk::DrawIndexedIndirectCommand>() as u32
                     );
-
                 }
+
+                *draw_count += 1;
             }
         }
     }

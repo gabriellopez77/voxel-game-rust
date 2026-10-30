@@ -1,6 +1,6 @@
 #version 460 core
 
-#include "includes/globals.glsl"
+#include "../includes/globals.glsl"
 
 
 layout(location = 0) in vec3 aVertex;
@@ -21,7 +21,7 @@ layout(location = 2) out float Alpha;
 
 void main()
 {
-    gl_Position = globalUbo.camProj * globalUbo.viewNoTranslation * push.model * aModel * vec4(aVertex, 1.f);
+    gl_Position = globalUbo.camProj * globalUbo.camViewNoTranslation * push.model * aModel * vec4(aVertex, 1.f);
 
     TexCoords = mix(aTexCoordsInstance.xy, aTexCoordsInstance.zw, aTexCoords);
     Color = aColor;

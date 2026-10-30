@@ -97,13 +97,13 @@ impl SkyBodies {
         let mut sun_matrix = Matrix4::IDENTITY;
         let sun_pos = Vec3::new(5.0, 0.0, 0.0);
         sun_matrix.translatev(sun_pos);
-        sun_matrix = sun_matrix * math::look_at_rotation(Vec3::ZERO, sun_pos);
+        sun_matrix.rotate_y(90.0);
         sun_matrix.scale(2.0, 2.0, 2.0);
 
         let mut moon_matrix = Matrix4::IDENTITY;
         let moon_pos = Vec3::new(-5.0, 0.0, 0.0);
         moon_matrix.translatev(moon_pos);
-        moon_matrix = moon_matrix * math::look_at_rotation(Vec3::ZERO, moon_pos);
+        moon_matrix.rotate_y(-90.0);
         moon_matrix.scale(2.0, 2.0, 2.0);
 
         let sun_moon_buffer = [
@@ -120,12 +120,12 @@ impl SkyBodies {
             }
         ];
 
-        let (mut stars_mesh, stars_material) = global_renderer.create_mesh_and_get_material("skyBodies");
+        let (mut stars_mesh, stars_material) = global_renderer.create_mesh_and_get_material("sky/celestialBodies");
         stars_mesh.set(&CENTER_SPRITES_VERTICES, &SPRITES_INDICES, BufferFlags::VRAM | BufferFlags::ONCE);
         stars_mesh.create_instance_buffer_from_arr(&stars_buffer, BufferFlags::VRAM | BufferFlags::ONCE);
         self.stars_renderer = Some((stars_mesh, stars_material));
 
-        let (mut sun_moon_mesh, sun_moon_material) = global_renderer.create_mesh_and_get_material("skyBodies");
+        let (mut sun_moon_mesh, sun_moon_material) = global_renderer.create_mesh_and_get_material("sky/celestialBodies");
         sun_moon_mesh.set(&CENTER_SPRITES_VERTICES, &SPRITES_INDICES, BufferFlags::VRAM | BufferFlags::ONCE);
         sun_moon_mesh.create_instance_buffer_from_arr(&sun_moon_buffer, BufferFlags::VRAM | BufferFlags::ONCE);
         self.sun_moon_renderer = Some((sun_moon_mesh, sun_moon_material));
@@ -155,7 +155,7 @@ impl SkyBodies {
         let stars_alpha = self.stars_transparency_gradient.get(day_time);
 
         let mut model_matrix = Matrix4::IDENTITY;
-        model_matrix.rotate(degrees, 0.0, 0.0, 1.0);
+        model_matrix.rotate_z(degrees);
 
         self.stars_alpha = stars_alpha;
         self.matrix = model_matrix;
@@ -164,15 +164,15 @@ impl SkyBodies {
     pub fn draw(&mut self, global_renderer: &mut GlobalRenderer) {
         if self.stars_alpha > 0.0 {
             global_renderer.set_push_constant(0, &self.matrix);
-            global_renderer.set_push_constant(size_of::<Matrix4>(), &self.stars_alpha);
+            global_renderer.set_push_constant(Matrix4::SIZEOF, &self.stars_alpha);
 
-            let renderer = self.stars_renderer.as_mut().unwrap();
-            global_renderer.draw_instanced(&renderer.0, &mut renderer.1.borrow_mut(), Self::STARS_COUNT);
+            let (mesh, material) = self.stars_renderer.as_mut().unwrap();
+            global_renderer.draw_instanced(&mesh, &mut material.borrow_mut(), Self::STARS_COUNT);
         }
 
         global_renderer.set_push_constant(0, &self.matrix);
 
-        let renderer = self.sun_moon_renderer.as_mut().unwrap();
-        global_renderer.draw_instanced(&renderer.0, &mut renderer.1.borrow_mut(), 2);
+        let (mesh, material) = self.sun_moon_renderer.as_mut().unwrap();
+        global_renderer.draw_instanced(&mesh, &mut material.borrow_mut(), 2);
     }
 }

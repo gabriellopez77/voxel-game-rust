@@ -1,6 +1,6 @@
 use std::ops::{Add, Mul, Div, Sub, AddAssign, MulAssign, DivAssign, SubAssign, Neg};
 
-use crate::math::{Vec3i, Vec4, math};
+use crate::math::{Vec2, Vec3i, Vec4, math};
 
 
 #[repr(C)]
@@ -16,10 +16,10 @@ impl Vec3 {
     pub const UP: Vec3 = Vec3{ x: 0.0, y: 1.0, z: 0.0 };
 
     pub const fn new(x: f32, y: f32, z: f32 ) -> Self { Self { x, y, z, } }
-    pub fn from1(value: f32) -> Self { Self { x: value, y: value, z: value } }
-    pub fn from4(v: Vec4) -> Self { Self { x: v.x, y: v.y, z: v.z } }
+    pub const fn from1(value: f32) -> Self { Self { x: value, y: value, z: value } }
+    pub const fn from4(v: Vec4) -> Self { Self { x: v.x, y: v.y, z: v.z } }
 
-    pub fn lerp(a: Self, b: Self, t: f32) -> Self {
+    pub const fn lerp(a: Self, b: Self, t: f32) -> Self {
         Vec3::new(
             math::lerp(a.x, b.x, t),
             math::lerp(a.y, b.y, t),
@@ -27,7 +27,16 @@ impl Vec3 {
         )
     }
 
-    pub fn as_vec3i(&self) -> Vec3i {
+    pub fn dir_from_rotation(rotation: Vec2) -> Self {
+        Self::new(
+            f32::to_radians(rotation.x).cos() * f32::to_radians(rotation.y).cos(),
+            f32::to_radians(rotation.y).sin(),
+            f32::to_radians(rotation.x).sin() * f32::to_radians(rotation.y).cos()
+        )
+    }
+
+
+    pub const fn as_vec3i(&self) -> Vec3i {
         Vec3i {
             x: self.x as i32,
             y: self.y as i32,
@@ -35,7 +44,7 @@ impl Vec3 {
         }
     }
 
-    pub fn from_arr(arr: [f32; 3]) -> Self {
+    pub const fn from_arr(arr: [f32; 3]) -> Self {
         Self {
             x: arr[0],
             y: arr[1],

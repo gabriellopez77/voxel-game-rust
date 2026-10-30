@@ -49,10 +49,10 @@ impl Mul<Matrix4> for Vec4 {
 
     fn mul(self, m: Matrix4) -> Vec4 {
         return Vec4::new(
-            Vec4::dot(m.values[0], self),
-            Vec4::dot(m.values[1], self),
-            Vec4::dot(m.values[2], self),
-            Vec4::dot(m.values[3], self)
+            Vec4::dot(m.m[0], self),
+            Vec4::dot(m.m[1], self),
+            Vec4::dot(m.m[2], self),
+            Vec4::dot(m.m[3], self)
             );
     }
 }

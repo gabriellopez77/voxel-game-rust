@@ -1,7 +1,5 @@
 use std::{cell::RefCell, rc::Rc};
 
-use rand::rngs::ThreadRng;
-
 use crate::{
     math::{Vec2, Vec3, math},
     render::{
@@ -84,8 +82,7 @@ impl ParticlesManager {
         self.renderer = Some((mesh, material));
     }
 
-    pub fn update(&mut self,
-        dt: f32,
+    pub fn tick(&mut self,
         resources: &ResourcesManager,
         planet: &Planet
     ) {
@@ -94,8 +91,8 @@ impl ParticlesManager {
         self.process_particles_spawn(resources);
 
         // sort particles by chunk position
-        self.particles_info.sort_by_key(|p| {
-            let chunk_pos = math::get_chunk_pos(p.1.position);
+        self.particles_info.sort_by_key(|(_, particle)| {
+            let chunk_pos = math::get_chunk_pos(particle.transform.get_position());
 
             (chunk_pos.x, chunk_pos.y, chunk_pos.z)
         });
@@ -107,12 +104,12 @@ impl ParticlesManager {
         for i in (0..self.particles_info.len()).rev() {
             let (behavior, particle) = &mut self.particles_info[i];
             let mut ch: Option<&Chunk> = None;
-            let chunk_pos = math::get_chunk_pos(particle.position);
+            let chunk_pos = math::get_chunk_pos(particle.transform.get_position());
 
             chunk_getter.change(chunk_pos, &planet.chunks_manager);
 
             if let Some(ref chunk) = chunk_getter.chunk {
-                let chunk_block = math::get_chunk_block(chunk_pos, particle.position);
+                let chunk_block = math::get_chunk_block(chunk_pos, particle.transform.get_position());
 
                 particle.light_levels = chunk.data.get_light(chunk_block, LightType::Both);
 
@@ -122,11 +119,12 @@ impl ParticlesManager {
                 particle.light_levels = light_engine::MAX_SKY_LEVEL;
             }
 
+            particle.transform.new_frame();
+            behavior.tick(particle, ch);
 
-            behavior.update(particle, dt, ch);
+            particle.life -= 1;
 
-            particle.life -= dt;
-            if particle.life < 0.0 {
+            if particle.life == 0 {
                 self.particles_info.swap_remove(i);
             }
         }
@@ -134,13 +132,15 @@ impl ParticlesManager {
         //println!("update time: {}us", now.elapsed().as_micros());
     }
 
-    pub fn draw(&mut self, global_renderer: &mut GlobalRenderer, camera_rotate: Vec2) {
+    pub fn draw(&mut self, tick_alpha: f32, global_renderer: &mut GlobalRenderer, camera_rotate: Vec2) {
         let rot = Vec3::new(0.0, -camera_rotate.x.to_radians(), camera_rotate.y.to_radians());
 
         for (_, particle) in &self.particles_info {
+            let transform = particle.transform.get_transform(tick_alpha);
+
             self.instance_data.push(ParticlesVertices {
-                position: particle.position,
-                scale: Vec3::new(0.0, particle.size.y, particle.size.x),
+                position: transform.position,
+                scale: Vec3::new(0.0, transform.scale.y, transform.scale.x),
                 rotation: rot,
                 uv: particle.uv,
                 light_levels: particle.light_levels,

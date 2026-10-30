@@ -1,12 +1,12 @@
 use crate::math::{Matrix4, Vec3, math};
 
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Default)]
 pub struct Quaternion {
-    x: f32,
-    y: f32,
-    z: f32,
-    w: f32,
+    pub x: f32,
+    pub y: f32,
+    pub z: f32,
+    pub w: f32,
 }
 
 impl std::ops::Mul<Quaternion> for f32 {
@@ -34,7 +34,7 @@ impl std::ops::Div<f32> for Quaternion {
 }
 
 impl Quaternion {
-    pub const ZERO: Self = { Self { x: 0.0, y: 0.0, z: 0.0, w: 0.0 } };
+    pub const IDENTITY: Self = { Self { x: 0.0, y: 0.0, z: 0.0, w: 1.0 } };
 
     pub fn new(w: f32, x: f32, y: f32, z: f32) -> Self {
         Self { x, y, z, w }
@@ -53,17 +53,17 @@ impl Quaternion {
 
 		let mut result = Matrix4::IDENTITY;
 
-		result.values[0].x = 1.0 - 2.0 * (qyy +  qzz);
-		result.values[0].y = 2.0 * (qxy + qwz);
-		result.values[0].z = 2.0 * (qxz - qwy);
+		result.m[0].x = 1.0 - 2.0 * (qyy +  qzz);
+		result.m[0].y = 2.0 * (qxy + qwz);
+		result.m[0].z = 2.0 * (qxz - qwy);
 
-		result.values[1].x = 2.0 * (qxy - qwz);
-		result.values[1].y = 1.0 - 2.0 * (qxx +  qzz);
-		result.values[1].z = 2.0 * (qyz + qwx);
+		result.m[1].x = 2.0 * (qxy - qwz);
+		result.m[1].y = 1.0 - 2.0 * (qxx +  qzz);
+		result.m[1].z = 2.0 * (qyz + qwx);
 
-		result.values[2].x = 2.0 * (qxz + qwy);
-		result.values[2].y = 2.0 * (qyz - qwx);
-		result.values[2].z = 1.0 - 2.0 * (qxx +  qyy);
+		result.m[2].x = 2.0 * (qxz + qwy);
+		result.m[2].y = 2.0 * (qyz - qwx);
+		result.m[2].z = 1.0 - 2.0 * (qxx +  qyy);
 
 		return result;
     }

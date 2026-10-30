@@ -1,17 +1,26 @@
 #include "globals.glsl"
 
 
-float calculateFog(vec3 viewSpace)
+vec2 calculateFogCustom(vec3 viewSpace, float distance, float density, float fog2Density)
 {
-    if (globalUbo.fogEnable == 0)
-        return 1.0f;
-
-    return exp(-pow(length(viewSpace) * globalUbo.fogDistance, globalUbo.fogDensity));
+    return vec2(
+        exp(-pow(length(viewSpace) * distance, density)),
+        exp(-pow(length(viewSpace) * distance, density * fog2Density))
+    );
 }
 
-void applyFog(inout vec3 fragColor, float factor)
+vec2 calculateFog(vec3 viewSpace)
 {
-    fragColor = mix(globalUbo.fogColor.rgb, fragColor, factor);
+    if (globalUbo.fogEnable == 0)
+        return vec2(1.f);
+
+    return calculateFogCustom(viewSpace, globalUbo.fogDistance, globalUbo.fogDensity, 0.15);
+}
+
+void applyFog(inout vec3 fragColor, vec2 fogResult)
+{
+    fragColor = mix(globalUbo.fogColor.rgb, fragColor, fogResult.x);
+    fragColor = mix(globalUbo.fogColor.rgb, fragColor, fogResult.y);
 }
 
 vec3 calculateLightColor(vec2 lightLevels)
@@ -66,7 +75,7 @@ float calculateShading2(vec3 normal)
     const float LIGHT_POWER = 0.6;
     const float AMBIENT_LIGHT_POWER = 0.4;
 
-    const vec3 lightDir0 = vec3( 0.6f, 1.f,  0.8f);
+    const vec3 lightDir0 = vec3( 0.6f,  1.f,   0.8f);
     const vec3 lightDir1 = vec3(-0.6f, -0.4f, -0.8f);
 
     float light0 = max(0.f, dot(lightDir0, normal));

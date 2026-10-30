@@ -33,8 +33,6 @@ pub struct ThreadWorkerValue<T: Send + 'static, const COUNT: usize> {
     join_handlers: Option<[JoinHandle<()>; COUNT]>,
 }
 
-//static TESTE: AtomicI32 = AtomicI32::new(0);
-
 impl<T: Send + 'static, const COUNT: usize> ThreadWorkerValue<T, COUNT> {
     pub fn new() -> Self {
         Self {
@@ -110,25 +108,17 @@ impl<T: Send + 'static, const COUNT: usize> ThreadWorkerValue<T, COUNT> {
             let state = self.state.clone();
 
             joins[i] = Some(std::thread::spawn(move || {
-                //let id = TESTE.fetch_add(1, Ordering::Relaxed);
-                //let mut count = 0;
-
                 'main_loop: loop {
-                    //while !(state.tasks_count.load(Ordering::Relaxed) > 0 || state.stop_flag.load(Ordering::Relaxed)) {
                         let (lock, cvar) = &state.pair;
                         let mut cond = lock.lock();
                         cvar.wait(&mut cond);
                         std::mem::drop(cond);
-                        //}
 
                     if state.stop_flag.load(Ordering::Relaxed) {
                         break;
                     }
 
                     state.working_count.fetch_add(1, Ordering::Relaxed);
-
-                    //println!("Inicio: {}", id);
-
 
                     while let Some(task) = { state.pending_tasks.lock().pop_front() } {
                         if state.tasks_count.load(Ordering::Relaxed) > 0 {
@@ -139,16 +129,12 @@ impl<T: Send + 'static, const COUNT: usize> ThreadWorkerValue<T, COUNT> {
                             break 'main_loop;
                         }
 
-                        //count += 1;
                         let result = task();
                         state.finalized_tasks.lock().push(result);
 
                     }
 
                     state.working_count.fetch_add(-1, Ordering::Relaxed);
-
-                    //println!("Fim: {}, count: {}", id, count);
-                    //count = 0;
                 }
             }));
         }

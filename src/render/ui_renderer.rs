@@ -32,12 +32,12 @@ impl UiRenderer {
     }
 
     pub fn start(&mut self, global_renderer: &mut GlobalRenderer) {
-        let (mut mesh, material) = global_renderer.create_mesh_and_get_material("ui_sprites");
+        let (mut mesh, material) = global_renderer.create_mesh_and_get_material("ui/sprites");
         mesh.set(&SPRITES_VERTICES, &SPRITES_INDICES, BufferFlags::VRAM | BufferFlags::ONCE);
         mesh.create_instance_buffer(size_of::<SpritesVertices>() * 64, None, BufferFlags::RAM);
         self.sprites_renderer = Some((mesh, material));
 
-        let (mut mesh, material) = global_renderer.create_mesh_and_get_material("ui_text");
+        let (mut mesh, material) = global_renderer.create_mesh_and_get_material("ui/text");
         mesh.set(&SPRITES_VERTICES, &SPRITES_INDICES, BufferFlags::VRAM | BufferFlags::ONCE);
         mesh.create_instance_buffer(size_of::<TextVertices>() * 64, None, BufferFlags::RAM);
         self.text_renderer = Some((mesh, material));

@@ -6,6 +6,9 @@ use crate::math::Vec2;
 pub struct Inputs {
     keys: [bool; Keys::LAST_KEY as usize],
     last_keys: [bool; Keys::LAST_KEY as usize],
+    keys_tick_info: [Vec<(bool, bool)>; Keys::LAST_KEY as usize],
+
+    tick_infos: Vec<(Vec2, i32)>,
 
     mouse_pos: Vec2,
 
@@ -13,13 +16,21 @@ pub struct Inputs {
     last_mouse_pos_camera: Vec2,
 
     mouse_scroll_delta: i32,
+
+    stage: u8,
 }
 
 impl Inputs {
+    const UI_STAGE: u8 = 0;
+    const GAME_STAGE: u8 = 1;
+
     pub fn new() -> Self {
         Self {
             keys: [false; Keys::LAST_KEY as usize],
             last_keys: [false; Keys::LAST_KEY as usize],
+            keys_tick_info: std::array::from_fn(|_| Vec::new()),
+
+            tick_infos: Vec::new(),
 
             mouse_pos: Vec2::ZERO,
 
@@ -27,23 +38,17 @@ impl Inputs {
             last_mouse_pos_camera: Vec2::ZERO,
 
             mouse_scroll_delta: 0,
-        }
-    }
 
-    pub fn new_frame(&mut self) {
-        self.mouse_scroll_delta = 0;
-        self.last_mouse_pos_camera = self.mouse_pos_camera;
-
-        for i in 0..Keys::LAST_KEY as usize {
-            self.last_keys[i] = false;
-            self.last_keys[i] |= self.keys[i];
+            stage: 0,
         }
     }
 
     pub fn roll_event(&mut self, event: &WindowEvent) {
         match event {
             WindowEvent::Key(key, _, action, _) => {
-                self.keys[*key as usize] = (*action != glfw::Action::Release) && (*key != glfw::Key::Unknown);
+                let value = (*action != glfw::Action::Release) && (*key != glfw::Key::Unknown);
+
+                self.keys[*key as usize] = value;
             }
             WindowEvent::MouseButton(button, action, _) => {
                 self.keys[*button as usize] = *action != glfw::Action::Release
@@ -52,10 +57,50 @@ impl Inputs {
                 self.mouse_pos = Vec2::new(*x as f32, *y as f32);
                 self.mouse_pos_camera = self.mouse_pos;
             }
-            WindowEvent::Scroll(_, y) => { self.mouse_scroll_delta = *y as i32 }
+            WindowEvent::Scroll(_, y) => {
+                self.mouse_scroll_delta = *y as i32;
+
+                if self.tick_infos.len() < 2 {
+                    self.tick_infos.push((self.mouse_pos_camera, self.mouse_scroll_delta));
+                }
+            }
             _ => {}
         }
     }
+
+    pub fn end_frame(&mut self) {
+        self.mouse_scroll_delta = 0;
+
+        for i in 0..Keys::LAST_KEY as usize {
+            self.last_keys[i] = false;
+            self.last_keys[i] |= self.keys[i];
+        }
+    }
+
+    pub fn new_frame(&mut self) {
+        for i in 0..Keys::LAST_KEY as usize {
+            if self.keys[i] && self.keys_tick_info[i].len() < 1 || (self.last_keys[i] && !self.keys[i]) {
+                self.keys_tick_info[i].push((self.last_keys[i], self.keys[i]))
+            }
+        }
+    }
+
+    pub fn consume_tick_frame(&mut self) {
+        self.last_mouse_pos_camera = self.mouse_pos_camera;
+
+        for info in &mut self.keys_tick_info {
+            if !info.is_empty() {
+                info.remove(0);
+            }
+        }
+
+        if !self.tick_infos.is_empty() {
+            self.tick_infos.remove(0);
+        }
+    }
+
+    pub fn set_ui_stage(&mut self) { self.stage = Self::UI_STAGE }
+    pub fn set_game_stage(&mut self) { self.stage = Self::GAME_STAGE }
 
     pub fn reset_camera_delta(&mut self) {
         self.last_mouse_pos_camera = self.mouse_pos_camera;
@@ -65,15 +110,95 @@ impl Inputs {
     pub fn get_mouse_pos(&self) -> Vec2 { self.mouse_pos }
 
 
-    pub fn get_mouse_scroll(&self) -> i32 { self.mouse_scroll_delta }
+    pub fn get_mouse_scroll(&self) -> i32 {
+        if self.stage == Self::UI_STAGE {
+            return self.mouse_scroll_delta;
+        }
 
-    pub fn key_down(&self, key: Keys) -> bool { self.keys[key as usize] }
-    pub fn key_pressed(&self, key: Keys) -> bool { self.keys[key as usize] && !self.last_keys[key as usize] }
-    pub fn key_release(&self, key: Keys) -> bool { !self.keys[key as usize] && self.last_keys[key as usize] }
+        if !self.tick_infos.is_empty() {
+            return self.tick_infos[0].1;
+        }
 
-    pub fn mouse_down(&self, button: MouseButton) -> bool { self.keys[button as usize] }
-    pub fn mouse_pressed(&self, button: MouseButton) -> bool { self.keys[button as usize] && !self.last_keys[button as usize] }
-    pub fn mouse_release(&self, button: MouseButton) -> bool { !self.keys[button as usize] && self.last_keys[button as usize] }
+        return 0;
+    }
+
+    pub fn key_down(&self, key: Keys) -> bool {
+        let info = &self.keys_tick_info[key as usize];
+
+        if !info.is_empty() {
+            return info[0].1;
+        }
+
+        return false;
+    }
+
+    pub fn key_pressed(&self, key: Keys) -> bool {
+        let info = &self.keys_tick_info[key as usize];
+
+        if !info.is_empty() {
+            return info[0].1 && !info[0].0;
+        }
+
+        return false;
+    }
+
+    pub fn key_release(&self, key: Keys) -> bool {
+        let info = &self.keys_tick_info[key as usize];
+
+        if !info.is_empty() {
+            return !info[0].1 && info[0].0;
+        }
+
+        return false;
+    }
+
+    pub fn mouse_down(&self, button: MouseButton) -> bool {
+        let idx = button as usize;
+
+        if self.stage == Self::UI_STAGE {
+            return self.keys[idx];
+        }
+
+        let info = &self.keys_tick_info[idx];
+
+        if !info.is_empty() {
+            return info[0].1;
+        }
+
+        return false;
+    }
+
+    pub fn mouse_pressed(&self, button: MouseButton) -> bool {
+        let idx = button as usize;
+
+        if self.stage == Self::UI_STAGE {
+            return self.keys[idx] && !self.last_keys[idx];
+        }
+
+        let info = &self.keys_tick_info[idx];
+
+        if !info.is_empty() {
+            return info[0].1 && !info[0].0;
+        }
+
+        return false;
+    }
+
+    pub fn mouse_release(&self, button: MouseButton) -> bool {
+        let idx = button as usize;
+
+        if self.stage == Self::UI_STAGE {
+            return !self.keys[idx] && self.last_keys[idx];
+        }
+
+        let info = &self.keys_tick_info[idx];
+
+        if !info.is_empty() {
+            return !info[0].1 && info[0].0;
+        }
+
+        return false;
+    }
 
     pub fn get_mouse_action(&self, button: MouseButton) -> InputActions {
         if self.mouse_pressed(button) { return InputActions::Pressed }

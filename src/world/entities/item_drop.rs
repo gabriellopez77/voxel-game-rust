@@ -3,20 +3,21 @@ use std::{cell::RefCell, rc::Rc};
 use rand::RngExt;
 
 use crate::{
-    math::{Matrix4, Vec3},
+    math::{self, Vec3},
     render::{EntitiesRenderer, Mesh},
     resources::ResourcesManager,
     world::{
+        Aabb,
         blocks::{BlockIdState, block_registry},
         entities::{EntityBase, EntityProperties, EntityTypes, EntityUpdateArgs},
     }
 };
-use crate::world::Aabb;
+
 
 pub struct ItemDrop {
     pub properties: EntityProperties,
 
-    life: f32,
+    life: u32,
 
     id_state: BlockIdState,
     model: Option<Rc<RefCell<Mesh>>>,
@@ -32,33 +33,36 @@ impl EntityBase for ItemDrop {
         let internal_name = block_registry::get().get_properties(self.id_state).internal_name;
 
         self.model = Some(resources.get_or_load_model_mesh(internal_name, model));
+
+        self.properties.transform.set_scale(Vec3::from1(0.35));
     }
 
-    fn update(&mut self, args: &mut EntityUpdateArgs) {
-        self.life += args.dt;
+    fn tick(&mut self, args: &mut EntityUpdateArgs) {
+        self.life += 1;
 
-        if self.life > 10.0 {
+        if self.life > math::ticks_from_seconds(10.0) {
             self.properties.need_removed = true;
         }
 
-        self.properties.apply_gravity(args.dt);
+        self.properties.apply_gravity();
         self.properties.process_collision(3.0, args);
+
+        let mut pos = self.properties.aabb.get_center();
+        pos.y += (self.life as f32 * 0.1).cos() * 0.1 + 0.15;
+
+        self.properties.transform.set_position(pos - self.properties.transform.get_scale() / 2.0);
+        self.properties.transform.set_rotation(Vec3::new(0.0, self.life as f32 * 2.5, 0.0));
     }
 
-    fn draw(&mut self, renderer: &mut EntitiesRenderer) {
-        let mut pos = self.properties.aabb.get_min();
-        pos.y += (self.life * 2.0).cos() * 0.1 + 0.15;
+    fn draw(&mut self, tick_alpha: f32, renderer: &mut EntitiesRenderer) {
+        let transform = self.properties.transform.get_transform(tick_alpha);
+        let matrix = transform.to_matrix_origin_center();
 
-        let mut model = Matrix4::IDENTITY;
-        model.translatev(pos);
-
-        model.translatev(Vec3::from1(0.35) * 0.5);
-        model.rotate_y(self.life * 60.0);
-        model.translatev(Vec3::from1(0.35) * -0.5);
-
-        model.scalev(Vec3::from1(0.35));
-
-        renderer.add_item_model(model, self.properties.light_level, self.model.clone().unwrap());
+        //for i in 0..5 {
+            //let mut child = Matrix4::IDENTITY;
+            //child.translatev(Vec3::new(0.0, 0.0, i as f32));
+        renderer.add_item_model(matrix, self.properties.light_level, self.model.clone().unwrap());
+            //}
     }
 }
 
@@ -70,7 +74,7 @@ impl ItemDrop {
         Self {
             properties,
 
-            life: 0.0,
+            life: 0,
 
             id_state,
             model: None,

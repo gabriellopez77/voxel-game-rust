@@ -1,4 +1,12 @@
-use crate::{inputs::{self, InputActions, Inputs}, math::Vec2, render::UiRenderer, ui::{buttons_styles::ButtonStyleInfo, tools::{Slice, Text, UiElement}}};
+use crate::{
+    inputs::{self, InputActions, Inputs},
+    math::Vec2,
+    render::UiRenderer,
+    ui::{
+        buttons_styles::ButtonStyleInfo,
+        tools::{Slice, Text, UiElement}
+    }
+};
 
 
 pub struct Button {

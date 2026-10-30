@@ -15,6 +15,12 @@ impl Vec2 {
     pub fn from1(value: f32) -> Self { Self { x: value, y: value } }
 
     pub fn length(&self) -> f32 { ((self.x * self.x) + (self.y * self.y)).sqrt() }
+
+    pub fn dot(&self, other: Self) -> f32 {
+        let temp = *self * other;
+
+        temp.x + temp.y
+    }
 }
 
 

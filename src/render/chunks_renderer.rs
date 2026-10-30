@@ -3,20 +3,12 @@ use parking_lot::RwLock;
 use ash::vk;
 
 use crate::{
-    math::Vec3i,
-    render::{
-        core::{RawBuffer, raw_buffer::{BufferFlags, BufferResizeMode}},
-        GlobalRenderer, Material, MultiMesh,
-        multi_mesh::MultiMeshInfo,
-        vertices_data::ChunkVertices,
+    math::Vec3i, render::{
+        GlobalRenderer, Material, MultiMesh, core::{RawBuffer, raw_buffer::{BufferFlags, BufferResizeMode}}, multi_mesh::MultiMeshInfo, vertices_data::ChunkVertices,
 
+    }, resources::{ResourcesManager, ThreadWorkerValue}, utils::ObjectPool, world::{
+        Chunk, chunk::{NeighborsChunksData, NeighborsChunksGetter, chunk_data::ChunkData}
     },
-    world::{
-        Chunk,
-        chunk::{chunk_data::ChunkData, NeighborsChunksData}
-    },
-    resources::{ResourcesManager, ThreadWorkerValue},
-    utils::ObjectPool,
 };
 
 
@@ -198,17 +190,19 @@ impl ChunksRenderer {
     }
 
     pub fn gen_mesh(&mut self,
-        chunks_map: Arc<RwLock<HashMap<Vec3i, Option<Arc<Chunk>>>>>,
+        neighbors: &NeighborsChunksGetter,
         chunk_data: Arc<ChunkData>,
         chunk_pos: Vec3i
     ) {
         let vertices = array::from_fn(|_| self.chunk_mesh_vertices_pool.get_or(|| Vec::new()));
         let indices = array::from_fn(|_| self.chunk_mesh_indices_pool.get_or(|| Vec::new()));
 
+        let neighbors_data = NeighborsChunksData::new_from_neighrbors(neighbors);
+
         // create chunk mesh async
         self.mesh_gen_worker.add_task(move || {
             let mut mesh_result = ChunkMeshResult {
-                neighbors_data: NeighborsChunksData::new(chunks_map, chunk_pos, true),
+                neighbors_data,
                 chunk_data,
 
                 vertices,

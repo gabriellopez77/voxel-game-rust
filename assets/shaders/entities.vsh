@@ -16,7 +16,7 @@ layout(location = 0) out vec3 Normal;
 layout(location = 1) out vec2 TexCoords;
 layout(location = 2) out uint TextureIdx;
 layout(location = 3) out vec4 OverlayColor;
-layout(location = 4) out float FogFactor;
+layout(location = 4) out vec2 FogResult;
 layout(location = 5) out vec2 LightLevels;
 
 void main()
@@ -37,6 +37,6 @@ void main()
     TexCoords = mix(faceTexCoords.xy, faceTexCoords.zw, aPacked1.xy);
     TextureIdx = uint(aPacked2.y);
     OverlayColor = color / 255.0;
-    FogFactor = calculateFog(viewSpace.xyz);
+    FogResult = calculateFog(viewSpace.xyz);
     LightLevels = extractLightLevels(aLightLevels);
 }

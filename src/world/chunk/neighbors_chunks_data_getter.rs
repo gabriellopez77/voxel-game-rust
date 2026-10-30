@@ -2,10 +2,7 @@ use std::{collections::HashMap, sync::Arc};
 use parking_lot::RwLock;
 
 use crate::{
-    math::Vec3i,
-    world::{
-        chunk::{Chunk, chunk_data::ChunkData }
-    }
+    math::Vec3i, world::chunk::{Chunk, NeighborsChunksGetter, chunk_data::ChunkData }
 };
 
 
@@ -39,6 +36,23 @@ impl NeighborsChunksData {
         chunk_pos: Vec3i::ZERO,
         first_time: true,
     };
+
+    pub fn new_from_neighrbors(neighbors: &NeighborsChunksGetter) -> Self {
+        Self {
+            north: if let Some(ref ch) = neighbors.north { Some(ch.data.clone()) } else { None},
+            south: if let Some(ref ch) = neighbors.south { Some(ch.data.clone()) } else { None},
+            west: if let Some(ref ch) = neighbors.west { Some(ch.data.clone()) } else { None},
+            east: if let Some(ref ch) = neighbors.east { Some(ch.data.clone()) } else { None},
+
+            northwest: if let Some(ref ch) = neighbors.northwest { Some(ch.data.clone()) } else { None},
+            northeast: if let Some(ref ch) = neighbors.northeast { Some(ch.data.clone()) } else { None},
+            southwest: if let Some(ref ch) = neighbors.southwest { Some(ch.data.clone()) } else { None},
+            southeast: if let Some(ref ch) = neighbors.southeast { Some(ch.data.clone()) } else { None},
+
+            chunk_pos: Vec3i::ZERO,
+            first_time: true,
+        }
+    }
 
     pub fn new(chunks_map: Arc<RwLock<HashMap<Vec3i, Option<Arc<Chunk>>>>>, pos: Vec3i, corners: bool) -> Self {
         let mut data_northwest: Option<Arc<ChunkData>> = None;

@@ -1,17 +1,19 @@
 use std::{cell::RefCell, rc::Rc, sync::Arc};
 
 use crate::{
-    math::{Matrix4, Vec2, Vec3, math}, render::{GlobalRenderer, Material, Mesh}, resources::{
+    game::Game, math::{InterporlatedTransform, Matrix4, Transform, Vec2, Vec3, math}, render::{GlobalRenderer, Material, Mesh}, resources::{
         AnimationFrame,
         ItemBlockModel,
         ResourcesManager,
         animation_frame::{
-            AnimationKeyFrameValue,
             AnimationRunMode,
             AnimationStatus,
         },
-    }, world::{
-        blocks::{BlockIdState, block_registry}, player::{ItemStack, player_inventory::ItemType}, world::WorldUpdateArgs
+    },
+    world::{
+        blocks::{BlockIdState, block_registry},
+        player::{ItemStack, player_inventory::ItemType},
+        world::WorldTickArgs,
     }
 };
 
@@ -24,26 +26,24 @@ pub struct FirstPerson {
 
     material: Option<Rc<RefCell<Material>>>,
 
+    hand_transform: InterporlatedTransform,
+    item_transform: InterporlatedTransform,
+
     swap_down_anim: AnimationFrame,
     swap_up_anim: AnimationFrame,
-
     interact_anim: AnimationFrame,
     need_play_interact_anim: bool,
-
     bobbing_anim: AnimationFrame,
 
-    swap_down_anim_result: AnimationKeyFrameValue,
-    swap_up_anim_result: AnimationKeyFrameValue,
-    interact_anim_result: AnimationKeyFrameValue,
+    swap_down_anim_transform: Transform,
+    swap_up_anim_transform: Transform,
+    interact_anim_transform: Transform,
 
     bobbing_translate: Vec3,
-
     camera_translate: Vec3,
     idle_translate: Vec3,
 
     last_item: ItemType,
-
-    //pub test_pos: Vec3,
 }
 
 impl FirstPerson {
@@ -56,17 +56,18 @@ impl FirstPerson {
 
             material: None,
 
+            hand_transform: InterporlatedTransform::new(),
+            item_transform: InterporlatedTransform::new(),
+
             swap_down_anim: AnimationFrame::new(AnimationRunMode::Once),
             swap_up_anim: AnimationFrame::new(AnimationRunMode::Once),
-
             interact_anim: AnimationFrame::new(AnimationRunMode::Once),
             need_play_interact_anim: false,
-
             bobbing_anim: AnimationFrame::new(AnimationRunMode::Once),
 
-            swap_down_anim_result: AnimationKeyFrameValue::default(),
-            swap_up_anim_result: AnimationKeyFrameValue::default(),
-            interact_anim_result: AnimationKeyFrameValue::default(),
+            swap_down_anim_transform: Transform::new(),
+            swap_up_anim_transform: Transform::new(),
+            interact_anim_transform: Transform::new(),
 
             bobbing_translate: Vec3::ZERO,
 
@@ -111,7 +112,7 @@ impl FirstPerson {
     }
 
     pub fn update(&mut self,
-        args: &mut WorldUpdateArgs,
+        args: &mut WorldTickArgs,
         hand_item: ItemStack,
         action: bool,
         walking: bool,
@@ -121,9 +122,9 @@ impl FirstPerson {
     ) {
         self.light_levels = light_levels;
 
-        self.swap_down_anim_result = AnimationKeyFrameValue::default();
-        self.swap_up_anim_result = AnimationKeyFrameValue::default();
-        self.interact_anim_result = AnimationKeyFrameValue::default();
+        self.swap_down_anim_transform = Transform::new();
+        self.swap_up_anim_transform = Transform::new();
+        self.interact_anim_transform = Transform::new();
 
         let mut new_item = ItemType::Item(0);
 
@@ -137,7 +138,7 @@ impl FirstPerson {
         self.last_item = new_item;
 
 
-        if let Some((result, status)) = self.swap_down_anim.update(args.dt) {
+        if let Some((result, status)) = self.swap_down_anim.update(Game::FIXED_DT) {
             if status == AnimationStatus::Finished {
                 if let Some((item, _)) = hand_item.get_as_block() {
                     let item_model = item.get_model(item.get_default_state());
@@ -156,13 +157,13 @@ impl FirstPerson {
                 self.swap_up_anim.play();
             }
             else {
-                self.swap_down_anim_result = result;
+                self.swap_down_anim_transform = result;
             }
         }
 
-        if let Some((result, status)) = self.swap_up_anim.update(args.dt) {
+        if let Some((result, status)) = self.swap_up_anim.update(Game::FIXED_DT) {
             if status == AnimationStatus::Running {
-                self.swap_down_anim_result = result;
+                self.swap_down_anim_transform = result;
             }
         }
 
@@ -178,7 +179,7 @@ impl FirstPerson {
             self.interact_anim.play();
         }
 
-        if let Some((result, status)) = self.interact_anim.update(args.dt) {
+        if let Some((result, status)) = self.interact_anim.update(Game::FIXED_DT) {
             if status == AnimationStatus::Finished {
                 if self.need_play_interact_anim {
                     self.interact_anim.play();
@@ -188,7 +189,7 @@ impl FirstPerson {
                 self.need_play_interact_anim = false;
             }
             else {
-                self.interact_anim_result = result;
+                self.interact_anim_transform = result;
             }
         }
 
@@ -203,8 +204,8 @@ impl FirstPerson {
             self.camera_translate.y = self.camera_translate.y.clamp(-5.0, 5.0);
         }
         else {
-            self.camera_translate.x -= self.camera_translate.x * (math::FRICTION * args.dt);
-            self.camera_translate.y -= self.camera_translate.y * (math::FRICTION * args.dt);
+            self.camera_translate.x -= self.camera_translate.x * (math::FRICTION * Game::FIXED_DT);
+            self.camera_translate.y -= self.camera_translate.y * (math::FRICTION * Game::FIXED_DT);
 
             if self.camera_translate.x.abs() < math::EPSILON { self.camera_translate.x = 0.0 }
             if self.camera_translate.y.abs() < math::EPSILON { self.camera_translate.y = 0.0 }
@@ -221,36 +222,34 @@ impl FirstPerson {
             self.bobbing_anim.reset();
         }
 
-        if let Some((result, status)) = self.bobbing_anim.update(args.dt) {
+        if let Some((result, status)) = self.bobbing_anim.update(Game::FIXED_DT) {
             if status == AnimationStatus::Running {
                 self.bobbing_translate = result.position;
             }
         }
         else {
-            self.bobbing_translate.x -= self.bobbing_translate.x * (math::FRICTION * args.dt);
-            self.bobbing_translate.y -= self.bobbing_translate.y * (math::FRICTION * args.dt);
+            self.bobbing_translate.x -= self.bobbing_translate.x * (math::FRICTION * Game::FIXED_DT);
+            self.bobbing_translate.y -= self.bobbing_translate.y * (math::FRICTION * Game::FIXED_DT);
 
             if self.bobbing_translate.x.abs() < math::EPSILON { self.bobbing_translate.x = 0.0 }
             if self.bobbing_translate.y.abs() < math::EPSILON { self.bobbing_translate.y = 0.0 }
         }
 
         // idle animation
-        self.idle_translate.z = args.time.cos() * args.dt * 50.0;
-    }
+        self.idle_translate.z = (args.tick as f32).cos() * Game::FIXED_DT * 50.0;
 
-    pub fn draw(&mut self, global_renderer: &mut GlobalRenderer) {
-        let light_levels = self.light_levels as u32;
 
-        if let Some((hand_model, mesh)) = &self.hand_model_info {
+
+        if let Some((hand_model, _)) = &self.hand_model_info {
             let mut hand_mat = Matrix4::IDENTITY;
             hand_mat.rotatev_xyz(self.camera_translate);
 
             //hand_mat.rotatev_xyz(self.idle_translate);
 
             hand_mat.translatev(hand_model.first_person_display_pos);
-            hand_mat.translatev(self.swap_down_anim_result.position);
-            hand_mat.translatev(self.swap_up_anim_result.position);
-            hand_mat.translatev(self.interact_anim_result.position);
+            hand_mat.translatev(self.swap_down_anim_transform.position);
+            hand_mat.translatev(self.swap_up_anim_transform.position);
+            hand_mat.translatev(self.interact_anim_transform.position);
             hand_mat.translatev(self.bobbing_translate);
 
             let interact_anim_rot_origin = Vec3::new(
@@ -259,27 +258,24 @@ impl FirstPerson {
                 hand_model.first_person_display_scale.z
             );
             hand_mat.translatev(interact_anim_rot_origin);
-            hand_mat.rotatev_xyz(self.swap_down_anim_result.rotation);
-            hand_mat.rotatev_xyz(self.swap_up_anim_result.rotation);
+            hand_mat.rotatev_xyz(self.swap_down_anim_transform.rotation);
+            hand_mat.rotatev_xyz(self.swap_up_anim_transform.rotation);
             hand_mat.translatev(-interact_anim_rot_origin);
 
             hand_mat.translatev(hand_model.first_person_display_scale * 0.5);
-            hand_mat.rotatev_xyz(self.interact_anim_result.rotation);
+            hand_mat.rotatev_xyz(self.interact_anim_transform.rotation);
             hand_mat.rotatev_xyz(hand_model.first_person_display_rot);
             hand_mat.translatev(hand_model.first_person_display_scale * -0.5);
 
             hand_mat.scalev(hand_model.first_person_display_scale);
 
+            self.hand_transform.new_frame();
+            self.hand_transform.set_from_matrix(&hand_mat);
 
-            global_renderer.set_push_constant(0, &hand_mat);
-            global_renderer.set_push_constant(size_of::<Matrix4>(), &light_levels);
-            global_renderer.draw(&mesh.borrow(), &mut self.material.as_mut().unwrap().borrow_mut());
-
-            if let Some((id_state, mesh)) = &self.item_model_info {
+            if let Some((id_state, _)) = &self.item_model_info {
                 let behaviors = block_registry::get().get(*id_state);
                 let item_model = behaviors.get_model(behaviors.get_default_state());
 
-                let mut item_mat = Matrix4::IDENTITY;
                 hand_mat.translatev(item_model.first_person_display_pos);
 
                 hand_mat.translatev(item_model.first_person_display_scale * 0.5);
@@ -288,10 +284,29 @@ impl FirstPerson {
 
                 hand_mat.scalev(item_model.first_person_display_scale);
 
-                item_mat = hand_mat * item_mat;
+                self.item_transform.new_frame();
+                self.item_transform.set_from_matrix(&hand_mat);
+            }
+        }
+    }
+
+    pub fn draw(&mut self, tick_alpha: f32, global_renderer: &mut GlobalRenderer) {
+        let light_levels = self.light_levels as u32;
+
+        if let Some((_, mesh)) = &self.hand_model_info {
+            let hand_transform = self.hand_transform.get_transform(tick_alpha);
+            let hand_mat = hand_transform.to_matrix();
+
+            global_renderer.set_push_constant(0, &hand_mat);
+            global_renderer.set_push_constant(Matrix4::SIZEOF, &light_levels);
+            global_renderer.draw(&mesh.borrow(), &mut self.material.as_mut().unwrap().borrow_mut());
+
+            if let Some((_, mesh)) = &self.item_model_info {
+                let item_transform = self.item_transform.get_transform(tick_alpha);
+                let item_mat = item_transform.to_matrix();
 
                 global_renderer.set_push_constant(0, &item_mat);
-                global_renderer.set_push_constant(size_of::<Matrix4>(), &light_levels);
+                global_renderer.set_push_constant(Matrix4::SIZEOF, &light_levels);
                 global_renderer.draw(&mesh.borrow(), &mut self.material.as_mut().unwrap().borrow_mut());
             }
         }

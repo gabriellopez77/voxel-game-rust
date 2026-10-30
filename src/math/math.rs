@@ -1,5 +1,6 @@
 ﻿use std::f32;
 
+use crate::game::Game;
 use crate::math::{Matrix4, Vec2i, Vec3, Vec3i, Vec4};
 use crate::world::Chunk;
 
@@ -14,7 +15,11 @@ struct Quaternion {
     w: f32,
 }
 
-pub fn lerp(a: f32, b: f32, t: f32) -> f32 {
+pub const fn ticks_from_seconds(seconds: f32) -> u32 {
+    (seconds * Game::TICKS_PER_SECONDS as f32).floor() as u32
+}
+
+pub const fn lerp(a: f32, b: f32, t: f32) -> f32 {
     a + (b - a) * t
 }
 
@@ -85,23 +90,23 @@ pub fn look_at_rotation(center: Vec3, object_pos: Vec3) -> Matrix4 {
 
     let mut result = Matrix4::IDENTITY;
 
-    result.values[0].x = 1.0 - (s2 * (sqy + sqz));
-    result.values[1].y = 1.0 - (s2 * (sqx + sqz));
-    result.values[2].z = 1.0 - (s2 * (sqx + sqy));
+    result.m[0].x = 1.0 - (s2 * (sqy + sqz));
+    result.m[1].y = 1.0 - (s2 * (sqx + sqz));
+    result.m[2].z = 1.0 - (s2 * (sqx + sqy));
 
-    result.values[0].y = s2 * (xy + zw);
-    result.values[1].x = s2 * (xy - zw);
+    result.m[0].y = s2 * (xy + zw);
+    result.m[1].x = s2 * (xy - zw);
 
-    result.values[2].x = s2 * (xz + yw);
-    result.values[0].z = s2 * (xz - yw);
+    result.m[2].x = s2 * (xz + yw);
+    result.m[0].z = s2 * (xz - yw);
 
-    result.values[2].y = s2 * (yz - xw);
-    result.values[1].z = s2 * (yz + xw);
+    result.m[2].y = s2 * (yz - xw);
+    result.m[1].z = s2 * (yz + xw);
 
-    result.values[0].w = 0.0;
-    result.values[1].w = 0.0;
-    result.values[2].w = 0.0;
-    result.values[3] = Vec4::new(0.0, 0.0, 0.0, 1.0);
+    result.m[0].w = 0.0;
+    result.m[1].w = 0.0;
+    result.m[2].w = 0.0;
+    result.m[3] = Vec4::new(0.0, 0.0, 0.0, 1.0);
 
     return result;
 }
