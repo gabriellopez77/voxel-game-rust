@@ -247,9 +247,9 @@ impl Matrix4 {
 
     pub fn translate(&mut self, x: f32, y: f32, z: f32) {
         self.m[3] = self.m[0] * x +
-                         self.m[1] * y +
-                         self.m[2] * z +
-                         self.m[3];
+                    self.m[1] * y +
+                    self.m[2] * z +
+                    self.m[3];
     }
 
     pub fn scale(&mut self, x: f32, y: f32, z: f32) {
@@ -264,6 +264,9 @@ impl Matrix4 {
     }
 
     pub fn rotate(&mut self, angle: f32, dx: f32, dy: f32, dz: f32) {
+        // rotation is redudant
+        if angle == 0.0 { return }
+
         let a = angle.to_radians();
         let c = a.cos();
         let s = a.sin();

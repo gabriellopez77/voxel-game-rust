@@ -6,10 +6,10 @@ use crate::{
     render::{
         core::{
             vkutl,
-            VulkanApp,
             DescriptorSet,
             PipelineLayout,
             raw_buffer::BufferFlags,
+            vulkan_app,
         },
         vertices_data::{
             BlockItemVertices,
@@ -34,14 +34,11 @@ use crate::{
         mesh::BuffersTypes,
         core::raw_buffer::BufferResizeMode,
     },
-    utils::SafePtrMut,
     resources::{ResourcesManager, ShadersCompiler},
 };
 
 
 pub struct GlobalRenderer {
-    pub app: SafePtrMut<VulkanApp>,
-
     pub global_pipeline_layout: PipelineLayout,
     pub global_ubo: Ubo<GlobalUboData>,
     pub global_descriptor: DescriptorSet,
@@ -76,10 +73,8 @@ impl GlobalRenderer {
     pub const WORLD_TEXTURE_IDX: u8 = 0;
     pub const UI_SPRITES_TEXTURE_IDX: u8 = 1;
 
-    pub fn new(app: &mut VulkanApp) -> Self {
+    pub fn new() -> Self {
         Self {
-            app: SafePtrMut::new(app),
-
             global_pipeline_layout: PipelineLayout::new(),
             global_ubo: Ubo::new(),
             global_descriptor: DescriptorSet::new(),
@@ -114,7 +109,7 @@ impl GlobalRenderer {
     pub fn start(&mut self, resources: &mut ResourcesManager) {
         self.shaders_compiler.start(resources.shader_path.clone());
 
-        self.global_ubo.create(&mut self.app, BufferFlags::RAM);
+        self.global_ubo.create(BufferFlags::RAM);
 
         let used_stages_flag = vk::ShaderStageFlags::VERTEX | vk::ShaderStageFlags::FRAGMENT;
 
@@ -125,15 +120,15 @@ impl GlobalRenderer {
                 &mut resources.sky_bodies_texture.raw_texture,
             ])
             .add_ubo(1, used_stages_flag, self.global_ubo.buffer.get_all_buffers())
-            .create(&self.app);
+            .create(&vulkan_app::get());
 
         self.global_pipeline_layout.add_descriptor(&self.global_descriptor);
-        self.global_pipeline_layout.create(&self.app, vk::PipelineLayout::null());
+        self.global_pipeline_layout.create(&vulkan_app::get(), vk::PipelineLayout::null());
 
         // create pipelines
 
         {
-            let mut material = self.create_material("chunk", MaterialType::ChunksOpaque);
+            let mut material = Material::new("chunk", MaterialType::ChunksOpaque);
                         material.set_blend(true);
             material.set_attributes_info(*VertexAttribInfo::default()
                 .add_vertex(size_of::<ChunkVertices>(), false)
@@ -147,7 +142,7 @@ impl GlobalRenderer {
             self.default_materials.insert("chunks", Rc::new(RefCell::new(material)));
         }
         {
-            let mut material = self.create_material("chunk", MaterialType::ChunksAlpha);
+            let mut material = Material::new("chunk", MaterialType::ChunksAlpha);
             material.set_blend(true);
             material.set_cull_mode(vk::CullModeFlags::NONE);
             material.set_attributes_info(*VertexAttribInfo::default()
@@ -162,7 +157,7 @@ impl GlobalRenderer {
             self.default_materials.insert("chunksAlpha", Rc::new(RefCell::new(material)));
         }
         {
-            let mut material = self.create_material("ui/sprites", MaterialType::Ui);
+            let mut material = Material::new("ui/sprites", MaterialType::Ui);
             material.set_blend(true);
             material.set_depth_test(false);
             material.set_attributes_info(*VertexAttribInfo::default()
@@ -179,7 +174,7 @@ impl GlobalRenderer {
             self.default_materials.insert("ui/sprites", Rc::new(RefCell::new(material)));
         }
         {
-            let mut material = self.create_material("ui/text", MaterialType::Ui);
+            let mut material = Material::new("ui/text", MaterialType::Ui);
             material.set_blend(true);
             material.set_depth_test(false);
             material.set_attributes_info(*VertexAttribInfo::default()
@@ -196,7 +191,7 @@ impl GlobalRenderer {
             self.default_materials.insert("ui/text", Rc::new(RefCell::new(material)));
         }
         {
-            let mut material = self.create_material("sky/clouds", MaterialType::Alpha);
+            let mut material = Material::new("sky/clouds", MaterialType::Alpha);
             material.set_blend(true);
             material.set_attributes_info(*VertexAttribInfo::default()
                 .add_vertex(7 * size_of::<i8>(), false)
@@ -211,7 +206,7 @@ impl GlobalRenderer {
             self.default_materials.insert("clouds", Rc::new(RefCell::new(material)));
         }
         {
-            let mut material = self.create_material("sky/dome", MaterialType::Sky);
+            let mut material = Material::new("sky/dome", MaterialType::Sky);
             material.set_depth_test(false);
             material.set_attributes_info(*VertexAttribInfo::default()
                 .add_vertex(size_of::<Vec3>(), false)
@@ -221,7 +216,7 @@ impl GlobalRenderer {
             self.default_materials.insert("sky/dome", Rc::new(RefCell::new(material)));
         }
         {
-            let mut material = self.create_material(r"blockSelection", MaterialType::Alpha);
+            let mut material = Material::new(r"blockSelection", MaterialType::Alpha);
             material.set_blend(true);
             material.set_topology(vk::PrimitiveTopology::LINE_LIST);
             material.set_line_width(3.0);
@@ -233,7 +228,7 @@ impl GlobalRenderer {
             self.default_materials.insert("blockSelection", Rc::new(RefCell::new(material)));
         }
         {
-            let mut material = self.create_material("sky/celestialBodies", MaterialType::Sky);
+            let mut material = Material::new("sky/celestialBodies", MaterialType::Sky);
             material.set_blend(true);
             material.set_depth_test(false);
             material.set_attributes_info(*VertexAttribInfo::default()
@@ -249,7 +244,7 @@ impl GlobalRenderer {
             self.default_materials.insert("sky/celestialBodies", Rc::new(RefCell::new(material)));
         }
         {
-            let mut material = self.create_material(r"particles", MaterialType::Particle);
+            let mut material = Material::new(r"particles", MaterialType::Particle);
             material.set_blend(true);
             material.set_attributes_info(*VertexAttribInfo::default()
                 .add_vertex(5 * size_of::<f32>(), false)
@@ -267,7 +262,7 @@ impl GlobalRenderer {
             self.default_materials.insert("particles", Rc::new(RefCell::new(material)));
         }
         {
-            let mut material = self.create_material(r"firstPerson", MaterialType::FirstPerson);
+            let mut material = Material::new(r"firstPerson", MaterialType::FirstPerson);
             material.set_blend(true);
             material.set_attributes_info(*VertexAttribInfo::default()
                 .add_vertex(size_of::<BlockItemVertices>(), false)
@@ -279,7 +274,7 @@ impl GlobalRenderer {
             self.default_materials.insert("firstPerson", Rc::new(RefCell::new(material)));
         }
         {
-            let mut material = self.create_material("entities", MaterialType::Alpha);
+            let mut material = Material::new("entities", MaterialType::Alpha);
             material.set_blend(true);
             material.set_cull_mode(vk::CullModeFlags::NONE);
             material.set_attributes_info(*VertexAttribInfo::default()
@@ -297,7 +292,7 @@ impl GlobalRenderer {
             self.default_materials.insert("entities", Rc::new(RefCell::new(material)));
         }
         {
-            let mut material = self.create_material(r"outlineCube", MaterialType::Alpha);
+            let mut material = Material::new(r"outlineCube", MaterialType::Alpha);
             material.set_blend(true);
             material.set_topology(vk::PrimitiveTopology::LINE_LIST);
             material.set_line_width(2.0);
@@ -313,7 +308,7 @@ impl GlobalRenderer {
             self.default_materials.insert("outlineCube", Rc::new(RefCell::new(material)));
         }
         {
-            let mut material = self.create_material(r"itemDrop", MaterialType::Alpha);
+            let mut material = Material::new(r"itemDrop", MaterialType::Alpha);
             material.set_blend(true);
             material.set_attributes_info(*VertexAttribInfo::default()
                 .add_vertex(size_of::<BlockItemVertices>(), false)
@@ -332,7 +327,7 @@ impl GlobalRenderer {
             self.outline_cubes_renderer = Some((mesh, material));
         }
         {
-            let mut material = self.create_material("sky/sunAzimuty", MaterialType::Sky);
+            let mut material = Material::new("sky/sunAzimuty", MaterialType::Sky);
             material.set_depth_test(false);
             material.set_blend(true);
             material.set_attributes_info(*VertexAttribInfo::default()
@@ -345,8 +340,8 @@ impl GlobalRenderer {
     }
 
     pub fn cleanup(&mut self) {
-        self.global_descriptor.destroy(&mut self.app);
-        self.global_ubo.destroy(&mut self.app);
+        self.global_descriptor.destroy(&mut vulkan_app::get_mut());
+        self.global_ubo.destroy();
     }
 
     //pub fn create_pipeline_layout(&mut self, layout: &mut PipelineLayout) {
@@ -366,10 +361,7 @@ impl GlobalRenderer {
     pub fn get_material(&self, name: &'static str) -> Rc<RefCell<Material>> { self.default_materials.get(name).unwrap().clone() }
     pub fn get_draw_count(&self) -> i32 { self.draw_count }
 
-    pub fn create_mesh_and_get_material(&self, name: &'static str) -> (Mesh, Rc<RefCell<Material>>) { (self.create_mesh(), self.get_material(name)) }
-    pub fn create_mesh(&self) -> Mesh { Mesh::new(self.app.clone()) }
-    pub fn create_multi_mesh(&self, vertices_size: usize) -> MultiMesh { MultiMesh::new(self.app.clone(), vertices_size) }
-    pub fn create_material(&self, name: &'static str, material_type: MaterialType) -> Material { Material::new(self.app.clone(), name, material_type) }
+    pub fn create_mesh_and_get_material(&self, name: &'static str) -> (Mesh, Rc<RefCell<Material>>) { (Mesh::new(), self.get_material(name)) }
 
 
     pub fn set_push_constant<T>(&mut self, offset: usize, data: *const T) {
@@ -453,7 +445,7 @@ impl GlobalRenderer {
         self.first_person_draw_list.clear();
         self.ui_draw_list.clear();
 
-        self.frame_index = self.app.frame_index;
+        self.frame_index = vulkan_app::get().frame_index;
     }
 
     pub fn end(&mut self) {
@@ -461,7 +453,7 @@ impl GlobalRenderer {
 
         self.global_ubo.flush_all_data();
 
-        self.app.render_pass_begin();
+        vulkan_app::get_mut().render_pass_begin();
 
         {
             let (mut mesh, material) = std::mem::take(&mut self.outline_cubes_renderer).unwrap();
@@ -496,9 +488,9 @@ impl GlobalRenderer {
         let mut current_pipeline_layout = vk::PipelineLayout::null();
         let mut current_descriptor_sets = [vk::DescriptorSet::null(); vkutl::MAX_DESCRIPTORS_BINDING_COUNT];
 
-        let vulkan_app = &*self.app;
+        let app = vulkan_app::get();
 
-        let command_buffer = vulkan_app.get_graphics_cmd();
+        let command_buffer = app.get_graphics_cmd();
 
 
         unsafe {
@@ -506,7 +498,7 @@ impl GlobalRenderer {
                 if current_pipeline != draw_info.pipeline {
                     current_pipeline = draw_info.pipeline;
 
-                    vulkan_app.ash_device.cmd_bind_pipeline(command_buffer,
+                    app.ash_device.cmd_bind_pipeline(command_buffer,
                         vk::PipelineBindPoint::GRAPHICS,
                         current_pipeline
                     );
@@ -527,7 +519,7 @@ impl GlobalRenderer {
                         }
                     }
 
-                    vulkan_app.ash_device.cmd_bind_descriptor_sets(command_buffer,
+                    app.ash_device.cmd_bind_descriptor_sets(command_buffer,
                         vk::PipelineBindPoint::GRAPHICS,
                         current_pipeline_layout,
                         first_set as u32,
@@ -539,7 +531,7 @@ impl GlobalRenderer {
                 if draw_info.push_constant_idx != -1 {
                     let (push_size, push_data) = &self.push_constant_slots[draw_info.push_constant_idx as usize];
 
-                    vulkan_app.ash_device.cmd_push_constants(command_buffer,
+                    app.ash_device.cmd_push_constants(command_buffer,
                         current_pipeline_layout,
                         vk::ShaderStageFlags::VERTEX | vk::ShaderStageFlags::FRAGMENT,
                         0,
@@ -551,7 +543,7 @@ impl GlobalRenderer {
                 let offsets = [0u64; vkutl::MAX_VERTEX_BINDING_COUNT];
 
 
-                vulkan_app.ash_device.cmd_bind_index_buffer(command_buffer,
+                app.ash_device.cmd_bind_index_buffer(command_buffer,
                     draw_info.index_buffer,
                     0,
                     vk::IndexType::UINT32
@@ -560,26 +552,26 @@ impl GlobalRenderer {
                 if let DrawType::Default(index_count, instance_count) = draw_info.draw_type {
                     let count = if draw_info.buffers[BuffersTypes::Custom as usize].is_null() { 1 } else { 2 };
 
-                    vulkan_app.ash_device.cmd_bind_vertex_buffers(command_buffer,
+                    app.ash_device.cmd_bind_vertex_buffers(command_buffer,
                         0,
                         &draw_info.buffers[0..count],
                         &offsets[0..count],
                     );
 
-                    vulkan_app.ash_device.cmd_draw_indexed(command_buffer,
+                    app.ash_device.cmd_draw_indexed(command_buffer,
                         index_count,
                         instance_count,
                         0, 0, 0
                     );
                 }
                 else if let DrawType::Indirect(draw_count) = draw_info.draw_type {
-                    vulkan_app.ash_device.cmd_bind_vertex_buffers(command_buffer,
+                    app.ash_device.cmd_bind_vertex_buffers(command_buffer,
                         0,
                         &draw_info.buffers[0..1],
                         &offsets[0..1],
                     );
 
-                    vulkan_app.ash_device.cmd_draw_indexed_indirect(command_buffer,
+                    app.ash_device.cmd_draw_indexed_indirect(command_buffer,
                         draw_info.buffers[BuffersTypes::Custom as usize],
                         0,
                         draw_count,

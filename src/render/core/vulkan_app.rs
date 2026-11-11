@@ -4,6 +4,7 @@ use std::ffi::CStr;
 use std::ptr;
 use std::rc::Rc;
 use ash::{vk, khr::surface};
+use atomic_refcell::{AtomicRef, AtomicRefCell, AtomicRefMut};
 use raw_window_handle::{HasDisplayHandle, HasWindowHandle};
 
 use super::RawBuffer;
@@ -14,6 +15,46 @@ use crate::resources::buffer_arena::RangeInfo;
 
 use super::swapchain_info::SwapChainInfo;
 use super::vkutl;
+
+pub struct VulkanAppReadGuard(AtomicRef<'static, Option<VulkanApp>>);
+
+impl std::ops::Deref for VulkanAppReadGuard {
+    type Target = VulkanApp;
+
+    fn deref(&self) -> &VulkanApp {
+        // SAFETY: we init before using
+        unsafe { self.0.as_ref().unwrap_unchecked() }
+    }
+}
+
+pub struct VulkanAppWriteGuard(AtomicRefMut<'static, Option<VulkanApp>>);
+
+impl std::ops::DerefMut for VulkanAppWriteGuard {
+    fn deref_mut(&mut self) -> &mut VulkanApp {
+        // SAFETY: we init before using
+        unsafe { self.0.as_mut().unwrap_unchecked() }
+    }
+}
+
+impl std::ops::Deref for VulkanAppWriteGuard {
+    type Target = VulkanApp;
+
+    fn deref(&self) -> &VulkanApp {
+        // SAFETY: we init before using
+        unsafe { self.0.as_ref().unwrap_unchecked() }
+    }
+}
+
+static APP_INSTANCE: AtomicRefCell<Option<VulkanApp>> = AtomicRefCell::new(None);
+
+pub fn init(glfw_window: &glfw::PWindow) {
+    *APP_INSTANCE.borrow_mut() = Some(VulkanApp::new());
+
+    get_mut().start(glfw_window);
+}
+
+pub fn get_mut() -> VulkanAppWriteGuard { VulkanAppWriteGuard(APP_INSTANCE.borrow_mut()) }
+pub fn get() -> VulkanAppReadGuard { VulkanAppReadGuard(APP_INSTANCE.borrow()) }
 
 
 #[derive(Clone, Copy)]
@@ -141,6 +182,10 @@ pub struct VulkanApp {
     // graphics pipeline barrier
     graphics_pipeline_barrier: Vec<vk::Buffer>,
 }
+
+/// SAFETY: it is thread safe because it is accessed only in main thread
+unsafe impl Send for VulkanApp{}
+unsafe impl Sync for VulkanApp{}
 
 impl VulkanApp {
     pub fn new() -> Self {
@@ -1189,6 +1234,8 @@ impl VulkanApp {
     }
 
     pub fn end_frame(&mut self) {
+        unsafe {self.ash_device.cmd_end_render_pass(self.graphics_command_buffers[self.frame_index]) };
+
         if !self.current_gargabe_list.is_empty() {
             // try to take a new allocated list or create a new list
             let new_list = self.garbage_list_pool.pop().unwrap_or(Vec::new());
@@ -1237,8 +1284,6 @@ impl VulkanApp {
 
 
         unsafe {
-            self.ash_device.cmd_end_render_pass(graphics_cmd);
-
             self.ash_device.end_command_buffer(graphics_cmd).expect("Failed to record graphics command buffer!");
             self.ash_device.end_command_buffer(transfer_cmd).expect("Failed to record transfer command buffer!");
 

@@ -1,8 +1,8 @@
 ﻿use std::array;
 use ash::vk;
-use crate::{render::core::raw_buffer::BufferResizeMode, utils::SafePtrMut};
+use crate::{render::core::raw_buffer::BufferResizeMode};
 
-use super::core::{vkutl, VulkanApp, raw_buffer::BufferFlags, RawBuffer};
+use super::core::{vkutl, vulkan_app, raw_buffer::BufferFlags, RawBuffer};
 
 
 #[derive(Copy, Clone, Eq, PartialEq)]
@@ -15,8 +15,6 @@ pub enum BuffersTypes {
 }
 
 pub struct Mesh {
-    app: SafePtrMut<VulkanApp>,
-
     raw_buffers: [RawBuffer; vkutl::MAX_BUFFERS_REQUIRED_TO_DRAW_COUNT],
 
     triangles_count: u32,
@@ -24,17 +22,17 @@ pub struct Mesh {
 
 impl Drop for Mesh {
     fn drop(&mut self) {
+        let mut app = vulkan_app::get_mut();
+
         for buffer in &mut self.raw_buffers {
-            buffer.destroy(&mut self.app);
+            buffer.destroy(&mut app);
         }
     }
 }
 
 impl Mesh {
-    pub fn new(app: SafePtrMut<VulkanApp>) -> Self {
+    pub fn new() -> Self {
         Self {
-            app,
-
             raw_buffers: array::from_fn(|_| RawBuffer::new()),
 
             triangles_count: 0,
@@ -98,7 +96,7 @@ impl Mesh {
             self.triangles_count = (size / 4) as u32;
         }
 
-        self.raw_buffers[buffer_type as usize].create(&mut self.app, size, data, usage, flags);
+        self.raw_buffers[buffer_type as usize].create(&mut vulkan_app::get_mut(), size, data, usage, flags);
     }
 
     fn update_or_realloc(&mut self,
@@ -118,9 +116,10 @@ impl Mesh {
 
         // ONCE buffers can not be updated, then we destroy and create it again
         if size > buffer.size || buffer.flags.contains(BufferFlags::ONCE) {
-            buffer.destroy(&mut self.app);
+            let mut app = vulkan_app::get_mut();
 
-            buffer.create(&mut self.app, size, data, usage, flags);
+            buffer.destroy(&mut app);
+            buffer.create(&mut app, size, data, usage, flags);
         }
         else {
             self.update_and_resize_buffer(buffer_type, size, data, resize_mode);
@@ -137,6 +136,6 @@ impl Mesh {
             self.triangles_count = (size / 4) as u32
         }
 
-        self.raw_buffers[buffer_type as usize].update_and_resize(&mut self.app, size, 0, data, resize_mode);
+        self.raw_buffers[buffer_type as usize].update_and_resize(&mut vulkan_app::get_mut(), size, 0, data, resize_mode);
     }
 }

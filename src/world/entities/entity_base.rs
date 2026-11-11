@@ -1,7 +1,7 @@
 use crate::{
     game::Game,
     math::{self, InterporlatedTransform, Vec3},
-    render::EntitiesRenderer,
+    render::{EntitiesRenderer, GlobalRenderer},
     resources::ResourcesManager,
     world::{
         Aabb,
@@ -23,7 +23,7 @@ pub trait EntityBase {
 
     fn start(&mut self, resources: &mut ResourcesManager);
     fn tick(&mut self, args: &mut EntityUpdateArgs);
-    fn draw(&mut self, tick_alpha: f32, renderer: &mut EntitiesRenderer);
+    fn draw(&mut self, tick_alpha: f32, renderer: &mut EntitiesRenderer, global_renderer: &mut GlobalRenderer);
 }
 
 pub struct EntityUpdateArgs<'a> {

@@ -1,6 +1,6 @@
-use std::{array, process::id, sync::Arc};
+use std::array;
 
-use crate::world::{blocks::{BlockIdState, BlockProperties}, player::ItemStack};
+use crate::world::{blocks::BlockIdState, player::ItemStack};
 
 
 #[derive(Clone, Copy, PartialEq, Eq)]

@@ -8,6 +8,7 @@ pub mod thread_worker_value;
 pub mod buffer_arena;
 pub mod animation_frame;
 pub mod thread_worker;
+pub mod models_manager;
 
 pub use {
     resources_manager::ResourcesManager,
@@ -19,4 +20,5 @@ pub use {
     buffer_arena::BufferArena,
     animation_frame::AnimationFrame,
     thread_worker::ThreadWorker,
+    models_manager::ModelsManager,
 };

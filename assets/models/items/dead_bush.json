@@ -1,0 +1,7 @@
+{
+    "parent": "builtin/generated",
+    "display": "item",
+    "textures": {
+        "layer0": "blocks/dead_bush"
+    }
+}

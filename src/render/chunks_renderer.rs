@@ -1,13 +1,19 @@
-use std::{array, cell::RefCell, collections::HashMap, rc::Rc, sync::Arc};
-use parking_lot::RwLock;
+use std::{array, cell::RefCell, rc::Rc, sync::Arc};
 use ash::vk;
 
 use crate::{
-    math::Vec3i, render::{
-        GlobalRenderer, Material, MultiMesh, core::{RawBuffer, raw_buffer::{BufferFlags, BufferResizeMode}}, multi_mesh::MultiMeshInfo, vertices_data::ChunkVertices,
+    math::Vec3i,
+    render::{
+        core::{vulkan_app, RawBuffer, raw_buffer::{BufferFlags, BufferResizeMode}},
+        GlobalRenderer, Material, MultiMesh,
+        multi_mesh::MultiMeshInfo,
+        vertices_data::ChunkVertices,
 
-    }, resources::{ResourcesManager, ThreadWorkerValue}, utils::ObjectPool, world::{
-        Chunk, chunk::{NeighborsChunksData, NeighborsChunksGetter, chunk_data::ChunkData}
+    },
+    resources::{ResourcesManager, ThreadWorkerValue},
+    world::{
+        Chunk,
+        chunk::{NeighborsChunksData, NeighborsChunksGetter, chunk_data::ChunkData}
     },
 };
 
@@ -19,9 +25,6 @@ pub struct ChunkInstanceData {
 }
 
 pub struct ChunkMeshResult {
-    pub neighbors_data: NeighborsChunksData,
-    pub chunk_data: Arc<ChunkData>,
-
     pub vertices: [Vec<ChunkVertices>; ChunkRendererType::RENDERS_COUNT],
     pub indices: [Vec<u32>; ChunkRendererType::RENDERS_COUNT],
 
@@ -37,6 +40,18 @@ impl ChunkMeshResult {
 
             ResourcesManager::gen_indices(vertices.len(), &mut self.indices[i]);
         }
+    }
+
+    pub fn get_vertices(&mut self, render_type: ChunkRendererType) -> &mut Vec<ChunkVertices> {
+        return &mut self.vertices[render_type as usize];
+    }
+
+    pub fn is_empty(&self) -> bool {
+        for vertices in &self.vertices {
+            if !vertices.is_empty() { return false }
+        }
+
+        return true;
     }
 }
 
@@ -58,10 +73,10 @@ pub struct ChunksRenderer {
     instance_buffer: RawBuffer,
     instances_data: [Vec<ChunkInstanceData>; ChunkRendererType::RENDERS_COUNT],
 
-    mesh_gen_worker: ThreadWorkerValue<ChunkMeshResult, 1>,
+    mesh_gen_worker: ThreadWorkerValue<ChunkMeshResult, 4>,
 
-    chunk_mesh_vertices_pool: ObjectPool<Vec<ChunkVertices>>,
-    chunk_mesh_indices_pool: ObjectPool<Vec<u32>>,
+    //chunk_mesh_vertices_pool: ObjectPool<Vec<ChunkVertices>>,
+    //chunk_mesh_indices_pool: ObjectPool<Vec<u32>>,
 }
 
 impl ChunksRenderer {
@@ -76,13 +91,13 @@ impl ChunksRenderer {
 
             mesh_gen_worker: ThreadWorkerValue::new(),
 
-            chunk_mesh_vertices_pool: ObjectPool::new(),
-            chunk_mesh_indices_pool: ObjectPool::new(),
+            //chunk_mesh_vertices_pool: ObjectPool::new(),
+            //chunk_mesh_indices_pool: ObjectPool::new(),
         }
     }
 
     pub fn start(&mut self, global_renderer: &mut GlobalRenderer) {
-        let mut multi_mesh =  global_renderer.create_multi_mesh(size_of::<ChunkVertices>());
+        let mut multi_mesh =  MultiMesh::new(size_of::<ChunkVertices>());
         multi_mesh.start(BufferFlags::VRAM | BufferFlags::RARE_UPDATE);
         multi_mesh.create_profile(BufferFlags::RAM);
 
@@ -93,7 +108,7 @@ impl ChunksRenderer {
             global_renderer.get_material("chunksAlpha"),
         ]);
 
-        self.instance_buffer.create(&mut global_renderer.app,
+        self.instance_buffer.create(&mut vulkan_app::get_mut(),
             size_of::<ChunkInstanceData>(),
             std::ptr::null(),
             vk::BufferUsageFlags::UNIFORM_BUFFER | vk::BufferUsageFlags::SHADER_DEVICE_ADDRESS,
@@ -103,12 +118,12 @@ impl ChunksRenderer {
         self.mesh_gen_worker.start();
     }
 
-    pub fn cleanup(&mut self, global_renderer: &mut GlobalRenderer) {
+    pub fn cleanup(&mut self) {
         self.multi_mesh.as_mut().unwrap().destroy();
 
-        self.chunk_mesh_indices_pool.clear();
-        self.chunk_mesh_vertices_pool.clear();
-        self.instance_buffer.destroy(&mut global_renderer.app);
+        //self.chunk_mesh_indices_pool.clear();
+        //self.chunk_mesh_vertices_pool.clear();
+        self.instance_buffer.destroy(&mut vulkan_app::get_mut());
     }
 
     pub fn update_mesh(&mut self,
@@ -152,7 +167,7 @@ impl ChunksRenderer {
             multi_mesh.update_profile(i);
 
             if multi_mesh.get_profile_draw_count(i) > 0 {
-                self.instance_buffer.update_and_resize(&mut global_renderer.app,
+                self.instance_buffer.update_and_resize(&mut vulkan_app::get_mut(),
                     self.instances_data[i].len() * size_of::<ChunkInstanceData>(),
                     offset_idx * size_of::<ChunkInstanceData>(),
                     self.instances_data[i].as_ptr() as _,
@@ -194,24 +209,21 @@ impl ChunksRenderer {
         chunk_data: Arc<ChunkData>,
         chunk_pos: Vec3i
     ) {
-        let vertices = array::from_fn(|_| self.chunk_mesh_vertices_pool.get_or(|| Vec::new()));
-        let indices = array::from_fn(|_| self.chunk_mesh_indices_pool.get_or(|| Vec::new()));
+        //let vertices = array::from_fn(|_| self.chunk_mesh_vertices_pool.get_or(|| Vec::new()));
+        //let indices = array::from_fn(|_| self.chunk_mesh_indices_pool.get_or(|| Vec::new()));
 
         let neighbors_data = NeighborsChunksData::new_from_neighrbors(neighbors);
 
         // create chunk mesh async
         self.mesh_gen_worker.add_task(move || {
             let mut mesh_result = ChunkMeshResult {
-                neighbors_data,
-                chunk_data,
-
-                vertices,
-                indices,
+                vertices: array::from_fn(|_| Vec::new()),
+                indices: array::from_fn(|_| Vec::new()),
 
                 chunk_pos,
             };
 
-            Chunk::gen_mesh(&mut mesh_result);
+            Chunk::gen_mesh(chunk_data, neighbors_data, &mut mesh_result);
             mesh_result.gen_indices();
 
             return mesh_result;
@@ -219,14 +231,14 @@ impl ChunksRenderer {
     }
 
     pub fn restore_mesh_result(&mut self, mesh_result: ChunkMeshResult) {
-        for mut vertices in mesh_result.vertices {
-            vertices.clear();
-            self.chunk_mesh_vertices_pool.restore(vertices);
-        }
+        //for mut vertices in mesh_result.vertices {
+        //    vertices.clear();
+        //    self.chunk_mesh_vertices_pool.restore(vertices);
+        //}
 
-        for mut indices in mesh_result.indices {
-            indices.clear();
-            self.chunk_mesh_indices_pool.restore(indices);
-        }
+        //for mut indices in mesh_result.indices {
+        //    indices.clear();
+        //    self.chunk_mesh_indices_pool.restore(indices);
+        //}
     }
 }

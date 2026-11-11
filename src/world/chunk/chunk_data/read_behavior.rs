@@ -51,6 +51,6 @@ where T: Deref<Target = ChunkDataSharedContent> {
     fn need_regen_mesh(&self) -> bool {
         let flags = ChunkDataFlags { 0: self.get_content().flags.load(Ordering::Relaxed) };
 
-        flags.contains(ChunkDataFlags::REGEN_MESH_FLAG) && !flags.contains(ChunkDataFlags::LIGHT_COMPUTE_STAGE_FLAG)
+        flags.contains(ChunkDataFlags::REGEN_MESH) && !flags.contains(ChunkDataFlags::LIGHT_COMPUTE_STAGE)
     }
 }

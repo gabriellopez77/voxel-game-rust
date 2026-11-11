@@ -23,5 +23,6 @@
 			}
 		}
 	],
-	"ambientOcclusion": false
+	"ambientOcclusion": false,
+	"display": "block"
 }

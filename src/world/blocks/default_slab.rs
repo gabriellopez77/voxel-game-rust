@@ -101,8 +101,8 @@ impl ItemCreation for DefaultSlab {
         Self {
             properties: properties,
 
-            top_model: args.resources.get_model(&format!("{}_top", args.internal_name)),
-            bottom_model: args.resources.get_model(args.internal_name),
+            top_model: args.resources.models_manager.get_model(&format!("{}_top", args.internal_name)),
+            bottom_model: args.resources.models_manager.get_model(args.internal_name),
         }
     }
 }

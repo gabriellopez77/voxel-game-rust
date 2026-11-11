@@ -136,12 +136,12 @@ impl EntitiesManager {
             if !ch.inside_frustum { continue }
 
             for entity in &mut ch.entities {
-                entity.draw(tick_alpha, &mut self.renderer);
+                entity.draw(tick_alpha, &mut self.renderer, global_renderer);
             }
         }
 
         for entity in &mut self.non_chunk_entities {
-            entity.draw(tick_alpha, &mut self.renderer);
+            entity.draw(tick_alpha, &mut self.renderer, global_renderer);
         }
 
         self.renderer.draw(global_renderer);

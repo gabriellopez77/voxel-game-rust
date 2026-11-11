@@ -6,11 +6,8 @@ use crate::{
     window::Window,
     inputs::{self, Inputs},
     resources::ResourcesManager,
-    render::{GlobalRenderer, core::VulkanApp},
-    world::{
-        World,
-        world::WorldUpdateArgs,
-    },
+    render::{GlobalRenderer, core::vulkan_app},
+    world::World,
     ui::{ui_manager::ScreensId, UiManager},
 };
 
@@ -102,10 +99,10 @@ impl Game {
     pub const TICKS_PER_SECONDS: u32 = 20;
     pub const FIXED_DT: f32 = 1.0 / Self::TICKS_PER_SECONDS as f32;
 
-    pub fn new(app: &mut VulkanApp) -> Self {
+    pub fn new() -> Self {
         Self {
             resources_manager: ResourcesManager::new(),
-            global_renderer: GlobalRenderer::new(app),
+            global_renderer: GlobalRenderer::new(),
 
             world: World::new(),
 
@@ -127,8 +124,8 @@ impl Game {
     pub fn get_flags(&self) -> GameFlags { self.flags }
 
 
-    pub fn start(&mut self, app: &mut VulkanApp, imgui: &mut imgui::Context) {
-        self.resources_manager.start(app);
+    pub fn start(&mut self, imgui: &mut imgui::Context) {
+        self.resources_manager.start();
         self.global_renderer.start(&mut self.resources_manager);
 
         self.ui_manager.clone().borrow_mut().start(self);
@@ -138,6 +135,8 @@ impl Game {
 
         //let now = std::time::Instant::now();
         //println!("{}", now.elapsed().as_micros());
+
+        let app = vulkan_app::get();
 
         self.imgui_renderer = Some(imgui_rs_vulkan_renderer::Renderer::with_default_allocator(
             &app.ash_instance,
@@ -161,22 +160,6 @@ impl Game {
         self.process_events(window);
 
         inputs.set_game_stage();
-
-        if self.flags.contains(GameFlags::IN_WORLD) || self.state == GameStates::Loading {
-            let mut update_args = WorldUpdateArgs {
-                events_queue: &mut self.events_queue,
-                inputs,
-                dt,
-                tick: self.tick,
-                current_screen_id: self.ui_manager.borrow().get_current_screen(),
-                resources: &mut self.resources_manager,
-                game_state: self.state,
-                game_flags: self.flags,
-            };
-
-            self.world.update(&mut update_args);
-        }
-
 
         self.tick_accumulator += dt;
 
@@ -267,34 +250,34 @@ impl Game {
 
         //    let first_person = &mut self.world.player.first_person;
 
-        //    ui.slider("Position X", -5.0, 5.0, &mut first_person.test_pos.x);
-        //    ui.slider("Position Y", -5.0, 5.0, &mut first_person.test_pos.y);
-        //    ui.slider("Position Z", -5.0, 5.0, &mut first_person.test_pos.z);
+        //    ui.slider("Position X", -5.0, 5.0, &mut first_person.item_transform_test.position.x);
+        //    ui.slider("Position Y", -5.0, 5.0, &mut first_person.item_transform_test.position.y);
+        //    ui.slider("Position Z", -5.0, 5.0, &mut first_person.item_transform_test.position.z);
 
-        //    //ui.slider("Scale X", 0.0, 1.0, &mut first_person.hand_scale.x);
-        //    //ui.slider("Scale Y", 0.0, 1.0, &mut first_person.hand_scale.y);
-        //    //ui.slider("Scale Z", 0.0, 1.0, &mut first_person.hand_scale.z);
+        //    //ui.slider("Scale X", 0.0, 1.0, &mut first_person.item_transform_test.scale.x);
+        //    //ui.slider("Scale Y", 0.0, 1.0, &mut first_person.item_transform_test.scale.y);
+        //    //ui.slider("Scale Z", 0.0, 1.0, &mut first_person.item_transform_test.scale.z);
 
-        //    //ui.slider("Rotate X", -360.0, 360.0, &mut first_person.rot.x);
-        //    //ui.slider("Rotate Y", -360.0, 360.0, &mut first_person.rot.y);
-        //    //ui.slider("Rotate Z", -360.0, 360.0, &mut first_person.rot.z);
+        //    ui.slider("Rotate X", -360.0, 360.0, &mut first_person.item_transform_test.rotation.x);
+        //    ui.slider("Rotate Y", -360.0, 360.0, &mut first_person.item_transform_test.rotation.y);
+        //    ui.slider("Rotate Z", -360.0, 360.0, &mut first_person.item_transform_test.rotation.z);
 
         //    wt.end();
         //}
 
         //self.imgui_renderer.as_mut().unwrap()
-        //    .cmd_draw(self.global_renderer.app.get_graphics_cmd(), &imgui.render())
+        //    .cmd_draw(vulkan_app::get().get_graphics_cmd(), &imgui.render())
         //    .expect("Failed to record ImGui draw commands");
     }
 
-    pub fn cleanup(&mut self, app: &mut VulkanApp) {
+    pub fn cleanup(&mut self) {
         if self.flags.contains(GameFlags::IN_WORLD) {
             self.world.leave();
         }
 
-        self.world.cleanup(&mut self.global_renderer);
+        self.world.cleanup();
 
-        self.resources_manager.cleanup(app);
+        self.resources_manager.cleanup();
         self.global_renderer.cleanup();
     }
 

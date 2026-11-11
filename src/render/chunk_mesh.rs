@@ -13,6 +13,8 @@ pub struct ChunkMesh {
     water_mesh: MultiMeshInfo,
 
     instance_data: ChunkInstanceData,
+
+    mesh_empty: bool,
 }
 
 impl ChunkMesh {
@@ -22,6 +24,8 @@ impl ChunkMesh {
             water_mesh: MultiMeshInfo::new(),
 
             instance_data: ChunkInstanceData::default(),
+
+            mesh_empty: false,
         }
     }
 
@@ -31,24 +35,23 @@ impl ChunkMesh {
     }
 
     pub fn draw(&mut self, dt: f32, renderer: &mut ChunksRenderer) {
+        if self.mesh_empty { return }
+
         if self.instance_data.fade_in_effect < 0.95 {
             self.instance_data.fade_in_effect = math::lerp(self.instance_data.fade_in_effect, 1.0, dt * 4.0);
         }
         else {
             self.instance_data.fade_in_effect = 1.0;
         }
-        //self.instance_data.fade_in_effect = 0.1;
 
         renderer.record_draw(self.default_mesh, self.instance_data, ChunkRendererType::Opaque);
         renderer.record_draw(self.water_mesh, self.instance_data, ChunkRendererType::Alpha);
     }
 
     pub fn update_mesh(&mut self, mesh_result: &ChunkMeshResult, renderer: &mut ChunksRenderer) {
-        //let now = std::time::Instant::now();
+        self.mesh_empty = mesh_result.is_empty();
 
         renderer.update_mesh(&mut self.default_mesh, mesh_result, ChunkRendererType::Opaque);
         renderer.update_mesh(&mut self.water_mesh, mesh_result, ChunkRendererType::Alpha);
-
-        //println!("{}", now.elapsed().as_micros());
     }
 }

@@ -263,23 +263,23 @@ impl Planet {
             old_block, new_block
         );
 
-        let neighbors = NeighborsChunksGetter::new(&self.chunks_manager, chunk.position, false);
+        let neighbors = NeighborsChunksGetter::new(&self.chunks_manager.chunks.read(), chunk.position, false);
 
         // update around chunks to avoids visual glitchs
         if let Some(south) = neighbors.south && chunk_block.z == Chunk::CHUNK_SIZE_MINUS_ONE.z {
-            south.data.turn_on_flag(ChunkDataFlags::REGEN_MESH_FLAG);
+            south.data.turn_on_flag(ChunkDataFlags::REGEN_MESH);
         }
 
         if let Some(north) = neighbors.north && chunk_block.z == 0 {
-            north.data.turn_on_flag(ChunkDataFlags::REGEN_MESH_FLAG);
+            north.data.turn_on_flag(ChunkDataFlags::REGEN_MESH);
         }
 
         if let Some(west) = neighbors.west && chunk_block.x == 0 {
-            west.data.turn_on_flag(ChunkDataFlags::REGEN_MESH_FLAG);
+            west.data.turn_on_flag(ChunkDataFlags::REGEN_MESH);
         }
 
         if let Some(east) = neighbors.east && chunk_block.x == Chunk::CHUNK_SIZE_MINUS_ONE.x {
-            east.data.turn_on_flag(ChunkDataFlags::REGEN_MESH_FLAG);
+            east.data.turn_on_flag(ChunkDataFlags::REGEN_MESH);
         }
     }
 }

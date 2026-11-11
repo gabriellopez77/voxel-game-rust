@@ -1,6 +1,9 @@
 {
 	"format_version": "1.21.6",
 	"credit": "Made with Blockbench",
+	"itemIcon": "blocks/torch",
+	"display": "block",
+	"ambientOcclusion": false,
 	"textures": {
 		"1": "blocks/torch",
 		"particle": "blocks/torch"
@@ -20,7 +23,5 @@
 				"down": {"uv": [7, 14, 9, 16], "texture": "#1", "cullface": "down"}
 			}
 		}
-	],
-	"itemIcon": "blocks/torch",
-	"ambientOcclusion": false
+	]
 }

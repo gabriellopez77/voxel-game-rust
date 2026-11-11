@@ -1,0 +1,38 @@
+{
+    "playerHand": {
+   	    "position": [0.175, -0.42, -0.35],
+   	    "rotation": [110.0, 0.0, 0.0],
+   	    "scale": [0.35, 0.35, 0.35]
+    },
+
+    "sets": [
+        {
+            "name": "block",
+
+            "firstperson": {
+           	    "position": [-0.05, -0.075, -0.325],
+           	    "rotation": [-90.0, 0.0, 0.0],
+           	    "scale": [0.35, 0.35, 0.35]
+            },
+            "ground": {
+           	    "position": [0.0, 0.05, 0.0],
+           	    "rotation": [0.0, 0.0, 0.0],
+           	    "scale": [0.25, 0.25, 0.25]
+            }
+        },
+        {
+            "name": "item",
+
+            "firstperson": {
+           	    "position": [-0.21, 0.05, -0.6],
+           	    "rotation": [-90.0, 0.0, 0.0],
+           	    "scale": [0.68, 0.68, 0.68]
+            },
+            "ground": {
+           	    "position": [0.0, 0.15, 0.0],
+           	    "rotation": [0.0, 0.0, 0.0],
+           	    "scale": [0.5, 0.5, 0.5]
+            }
+        }
+    ]
+}

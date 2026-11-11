@@ -80,7 +80,7 @@ impl ItemCreation for Torch {
         Self {
             properties: properties,
             rotate_properties: RotateProperties::new(
-                &args.resources.get_model("torch_wall"), RotateAxis::Y,
+                &args.resources.models_manager.get_model("torch_wall"), RotateAxis::Y,
                 Aabb::new_cube(0, 2, 6, 5, 11, 4), RotateAxis::Y,
                 Aabb::CUBE
             ),

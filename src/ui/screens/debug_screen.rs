@@ -2,12 +2,17 @@ use std::collections::VecDeque;
 use std::fmt::Write;
 
 use crate::{
-    game::GameFlags, math::{self, Color3b, Color4b, KeyFrame, Vec3, Vec3i}, render::{GlobalRenderer, UiRenderer}, ui::{
-        ScreenResizeArgs, ScreenStartArgs, ScreenUpdateArgs, tools::{
+    game::GameFlags,
+    math::{self, Color3b, Color4b, KeyFrame, Vec3, Vec3i},
+    render::{GlobalRenderer, UiRenderer, core::vulkan_app},
+    ui::{
+        ScreenResizeArgs, ScreenStartArgs, ScreenUpdateArgs,
+        tools::{
             Slice, Sprite, Text, UiElement, text::TextInfos
         }
-    }, world::{
-        Chunk, light_engine::{self, LightType}, sky::Sky,
+    },
+    world::{
+        Chunk, light_engine::{self, LightType},
     }
 };
 
@@ -73,13 +78,7 @@ impl DebugScreen {
             corner: Slice::new(),
             avg_line: Sprite::new(),
 
-            fps_graphic_gradient: KeyFrame::new(|factor, current, next| {
-                let r = current.r as f32 + (next.r as f32 - current.r as f32) * factor;
-                let g = current.g as f32 + (next.g as f32 - current.g as f32) * factor;
-                let b = current.b as f32 + (next.b as f32 - current.b as f32) * factor;
-
-                return Color3b::new(r as u8, g as u8, b as u8);
-            }),
+            fps_graphic_gradient: KeyFrame::new(|current, next, factor| Color3b::mix(current, next, factor)),
 
             fps_graphic_lines: VecDeque::with_capacity(240),
 
@@ -187,8 +186,8 @@ impl DebugScreen {
             });
 
             self.day_time_text.set_text_delayed(args.dt, 0.1, |text| {
-                let sky = &args.game.world.sky;
-                write!(text, "Day Time: {:02}:{:02} ({:.0})", sky.get_time_minutes() as i32, sky.get_time_seconds() as i32, sky.get_time())
+                let da_cycle = &args.game.world.day_cycle;
+                write!(text, "Day Cycle Ticks: {}", da_cycle.get_tick())
             });
 
             self.entities_count_text.set_text_delayed(args.dt, 0.1, |text| {
@@ -204,11 +203,11 @@ impl DebugScreen {
         });
 
         self.global_staging_buffer_used_mb_text.set_text_delayed(args.dt, 0.1, |text| {
-            write!(text, "GSB Used MB: {:.1}", args.game.global_renderer.app.get_staging_buffer_used_mb())
+            write!(text, "GSB Used MB: {:.1}", vulkan_app::get().get_staging_buffer_used_mb())
         });
 
         self.global_staging_buffer_capacity_text.set_text_delayed(args.dt, 0.1, |text| {
-            write!(text, "GSB Capacity MB: {:.1}", args.game.global_renderer.app.get_staging_buffer_capacity_mb())
+            write!(text, "GSB Capacity MB: {:.1}", vulkan_app::get().get_staging_buffer_capacity_mb())
         });
 
 
@@ -220,10 +219,10 @@ impl DebugScreen {
 
 
         let height = (ms_count * 1.75).ceil();
-        let color = self.fps_graphic_gradient.get(height);
+        self.fps_graphic_gradient.update(height);
 
         let mut line = Sprite::new();
-        line.color = Color4b::from3(color, 255);
+        line.color = Color4b::from3(self.fps_graphic_gradient.get_value(), 255);
         line.set_size(1.0,  height);
         line.set_pos(240.0, 10.0);
 

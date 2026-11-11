@@ -9,11 +9,19 @@ pub struct Transform {
 }
 
 impl Transform {
-    pub fn new() -> Self {
+    pub const fn new() -> Self {
         Self {
             position: Vec3::ZERO,
             rotation: Vec3::ZERO,
             scale: Vec3::ZERO,
+        }
+    }
+
+    pub const fn from(position: Vec3, rotation: Vec3, scale: Vec3) -> Self {
+        Self {
+            position,
+            rotation,
+            scale
         }
     }
 

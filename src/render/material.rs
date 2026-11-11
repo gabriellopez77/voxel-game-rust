@@ -1,7 +1,13 @@
 use ash::vk::{self, Handle};
 
-use crate::{math::Vec4, render::{GlobalRenderer, core::{PipelineLayout, vkutl}}, resources::ShadersCompiler, utils::SafePtrMut};
-use super::core::VulkanApp;
+use crate::{
+    math::Vec4,
+    render::{
+        GlobalRenderer,
+        core::{PipelineLayout, vkutl,vulkan_app}
+    },
+    resources::ShadersCompiler
+};
 
 
 #[derive(Clone, Copy, Default)]
@@ -87,8 +93,6 @@ pub enum MaterialType {
 }
 
 pub struct Material {
-    app: SafePtrMut<VulkanApp>,
-
     pipeline: vk::Pipeline,
     pipeline_layout: PipelineLayout,
 
@@ -108,10 +112,8 @@ pub struct Material {
 }
 
 impl Material {
-    pub fn new(app: SafePtrMut<VulkanApp>, shader_name: &'static str, material_type: MaterialType) -> Self {
+    pub fn new(shader_name: &'static str, material_type: MaterialType) -> Self {
         Self {
-            app,
-
             pipeline: vk::Pipeline::null(),
             pipeline_layout: PipelineLayout::new(),
 
@@ -203,6 +205,8 @@ impl Material {
         let vertex_module = self.compile_shader(&mut global_renderer.shaders_compiler, shaderc::ShaderKind::Vertex, &self.vertex_shader_name);
         let fragment_module = self.compile_shader(&mut global_renderer.shaders_compiler, shaderc::ShaderKind::Fragment, &self.fragment_shader_name);
 
+        let app = vulkan_app::get();
+
         let shader_stages = [
             vk::PipelineShaderStageCreateInfo::default()
                 .stage(vk::ShaderStageFlags::VERTEX)
@@ -281,14 +285,14 @@ impl Material {
                 .color_blend_state(&color_blending)
                 .dynamic_state(&dynamic_state)
                 .layout(self.pipeline_layout.get_layout())
-                .render_pass(self.app.render_pass)
+                .render_pass(app.render_pass)
                 .subpass(0)
                 .base_pipeline_handle(vk::Pipeline::null())
                 .base_pipeline_index(-1)
         ];
 
         unsafe {
-            self.pipeline = match self.app.ash_device.create_graphics_pipelines(vk::PipelineCache::null(), &pipeline_info, None) {
+            self.pipeline = match app.ash_device.create_graphics_pipelines(vk::PipelineCache::null(), &pipeline_info, None) {
                 Ok(pipeline) => pipeline[0],
                 Err(err) => {
                     println!("Failed to create graphics pipeline: {}", err.1);
@@ -298,14 +302,14 @@ impl Material {
             };
 
             // destroy shaders modules
-            self.app.ash_device.destroy_shader_module(vertex_module, None);
-            self.app.ash_device.destroy_shader_module(fragment_module, None);
+            app.ash_device.destroy_shader_module(vertex_module, None);
+            app.ash_device.destroy_shader_module(fragment_module, None);
         }
     }
 
     fn destroy_pipeline(&mut self) {
-        self.pipeline_layout.destroy(&mut self.app);
-        self.app.destroy_graphics_pipeline(&mut self.pipeline);
+        self.pipeline_layout.destroy(&mut vulkan_app::get_mut());
+        vulkan_app::get_mut().destroy_graphics_pipeline(&mut self.pipeline);
     }
 
     fn compile_shader(&self,
@@ -320,7 +324,7 @@ impl Material {
         module_info.code_size = binary_code.len() as _;
 
         return unsafe {
-            self.app.ash_device.create_shader_module(&module_info, None).expect("Failed to create shader module!")
+            vulkan_app::get().ash_device.create_shader_module(&module_info, None).expect("Failed to create shader module!")
         };
     }
 }

@@ -93,4 +93,7 @@ impl AddAssign<f32> for Vec3 { fn add_assign(&mut self, o: f32) { self.x += o; s
 impl MulAssign<f32> for Vec3 { fn mul_assign(&mut self, o: f32) { self.x *= o; self.y *= o; self.z *= o; } }
 impl DivAssign<f32> for Vec3 { fn div_assign(&mut self, o: f32) { self.x /= o; self.y /= o; self.z /= o; } }
 impl SubAssign<f32> for Vec3 { fn sub_assign(&mut self, o: f32) { self.x -= o; self.y -= o; self.z -= o; } }
+
 impl Neg for Vec3 { type Output = Self; fn neg(self) -> Vec3 { Vec3::new(-self.x, -self.y, -self.z) } }
+
+impl Div<Vec3> for f32 { type Output = Vec3; fn div(self, o: Vec3) -> Vec3 { Vec3::new(self / o.x, self / o.y, self / o.z) }  }

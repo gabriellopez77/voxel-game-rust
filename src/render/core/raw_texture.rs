@@ -1,7 +1,6 @@
 use ash::vk;
 use super::{vkutl, vulkan_app::VulkanApp};
 
-
 pub struct RawTexture {
     image: vk::Image,
     image_allocation: vk_mem::Allocation,
@@ -25,7 +24,14 @@ impl RawTexture {
         }
     }
 
-    pub fn create(&mut self, app: &mut VulkanApp,  width: u32, height: u32, data: &[u8], filter: vk::Filter, repeat_mode: vk::SamplerAddressMode) {
+    pub fn create(&mut self,
+        app: &mut VulkanApp,
+        width: u32,
+        height: u32,
+        data: &[u8],
+        filter: vk::Filter,
+        repeat_mode: vk::SamplerAddressMode
+    ) {
         let mut allocation_info = vk_mem::AllocationCreateInfo::default();
         allocation_info.usage = vk_mem::MemoryUsage::Auto;
         allocation_info.preferred_flags = vk::MemoryPropertyFlags::HOST_VISIBLE | vk::MemoryPropertyFlags::HOST_COHERENT;

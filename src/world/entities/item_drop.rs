@@ -3,10 +3,7 @@ use std::{cell::RefCell, rc::Rc};
 use rand::RngExt;
 
 use crate::{
-    math::{self, Vec3},
-    render::{EntitiesRenderer, Mesh},
-    resources::ResourcesManager,
-    world::{
+    math::{self, Color4b, Transform, Vec3}, render::{EntitiesRenderer, GlobalRenderer, Mesh}, resources::ResourcesManager, world::{
         Aabb,
         blocks::{BlockIdState, block_registry},
         entities::{EntityBase, EntityProperties, EntityTypes, EntityUpdateArgs},
@@ -20,7 +17,10 @@ pub struct ItemDrop {
     life: u32,
 
     id_state: BlockIdState,
-    model: Option<Rc<RefCell<Mesh>>>,
+    mesh: Option<Rc<RefCell<Mesh>>>,
+
+    mesh_scale: Vec3,
+    ground_transform: Transform,
 }
 
 impl EntityBase for ItemDrop {
@@ -30,11 +30,14 @@ impl EntityBase for ItemDrop {
 
     fn start(&mut self, resources: &mut ResourcesManager) {
         let model = block_registry::get().get(self.id_state).get_model(self.id_state.state);
-        let internal_name = block_registry::get().get_properties(self.id_state).internal_name;
 
-        self.model = Some(resources.get_or_load_model_mesh(internal_name, model));
+        let (scale, mesh) = model.get_mesh();
+        self.mesh = Some(mesh);
 
-        self.properties.transform.set_scale(Vec3::from1(0.35));
+        self.ground_transform = model.display_info.ground;
+        self.properties.transform.set_scale(self.ground_transform.scale);
+
+        self.mesh_scale = scale * self.ground_transform.scale / 2.0;
     }
 
     fn tick(&mut self, args: &mut EntityUpdateArgs) {
@@ -47,22 +50,18 @@ impl EntityBase for ItemDrop {
         self.properties.apply_gravity();
         self.properties.process_collision(3.0, args);
 
-        let mut pos = self.properties.aabb.get_center();
-        pos.y += (self.life as f32 * 0.1).cos() * 0.1 + 0.15;
+        let mut pos = self.properties.aabb.get_center() + self.ground_transform.position;
+        pos.y += (self.life as f32 * 0.1).cos() * 0.1 + 0.1;
 
-        self.properties.transform.set_position(pos - self.properties.transform.get_scale() / 2.0);
-        self.properties.transform.set_rotation(Vec3::new(0.0, self.life as f32 * 2.5, 0.0));
+        self.properties.transform.set_position(pos - self.mesh_scale);
+        self.properties.transform.set_rotation(self.ground_transform.rotation + Vec3::new(0.0, self.life as f32 * 2.5, 0.0));
     }
 
-    fn draw(&mut self, tick_alpha: f32, renderer: &mut EntitiesRenderer) {
+    fn draw(&mut self, tick_alpha: f32, renderer: &mut EntitiesRenderer, global_renderer: &mut GlobalRenderer) {
         let transform = self.properties.transform.get_transform(tick_alpha);
-        let matrix = transform.to_matrix_origin_center();
+        let matrix = transform.to_matrix_origin(self.mesh_scale);
 
-        //for i in 0..5 {
-            //let mut child = Matrix4::IDENTITY;
-            //child.translatev(Vec3::new(0.0, 0.0, i as f32));
-        renderer.add_item_model(matrix, self.properties.light_level, self.model.clone().unwrap());
-            //}
+        renderer.add_item_model(matrix, self.properties.light_level, self.mesh.clone().unwrap());
     }
 }
 
@@ -77,7 +76,10 @@ impl ItemDrop {
             life: 0,
 
             id_state,
-            model: None,
+            mesh: None,
+
+            mesh_scale: Vec3::ZERO,
+            ground_transform: Transform::new(),
         }
     }
 
@@ -91,5 +93,4 @@ impl ItemDrop {
 
         return item_drop;
     }
-
 }

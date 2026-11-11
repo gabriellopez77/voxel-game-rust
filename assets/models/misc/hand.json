@@ -2,30 +2,24 @@
 	"format_version": "1.21.11",
 	"credit": "Made with Blockbench",
 	"textures": {
-		"0": "blocks/bedrock",
+		"1": "blocks/bedrock",
 		"particle": "blocks/bedrock"
 	},
 	"elements": [
 		{
-		    "from": [6, 6, 2],
-			"to": [10, 10, 14],
-			"rotation": {"angle": 0, "axis": "x", "origin": [2, 2, 6]},
+			"from": [0, 0, 0],
+			"to": [4, 12, 4],
+			"rotation": {"angle": 0, "axis": "x", "origin": [2, 0, 2]},
 			"faces": {
-				"north": {"uv": [9, 13, 10, 16], "texture": "#0"},
-				"east": {"uv": [10, 13, 11, 16], "texture": "#0"},
-				"south": {"uv": [8, 13, 9, 16], "texture": "#0"},
-				"west": {"uv": [11, 13, 12, 16], "texture": "#0"},
-				"up": {"uv": [9, 12, 10, 13], "texture": "#0"},
-				"down": {"uv": [10, 12, 11, 13], "texture": "#0"}
+				"north": {"uv": [0, 4, 4, 16], "texture": "#1"},
+				"east": {"uv": [4, 4, 8, 16], "texture": "#1"},
+				"south": {"uv": [12, 4, 16, 16], "texture": "#1"},
+				"west": {"uv": [8, 4, 12, 16], "texture": "#1"},
+				"up": {"uv": [4, 0, 8, 4], "texture": "#1"},
+				"down": {"uv": [8, 0, 12, 4], "texture": "#1"}
 			}
 		}
 	],
 
-	"display": {
-	    "firstPerson": {
-    	    "position": [0.03, -0.37, -0.5],
-    	    "scale": [0.35, 0.35, 0.35],
-    	    "rotation": [20.0, -0.0, 0.0]
-		}
-	}
+	"display": "playerHand"
 }

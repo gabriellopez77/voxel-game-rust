@@ -1,10 +1,9 @@
 use ash::vk;
 
 use crate::{
-    utils::SafePtrMut,
     render::{
         core::{
-            VulkanApp,
+            vulkan_app,
             raw_buffer::{RawBuffer, BufferFlags, BufferResizeMode},
             vkutl
         }
@@ -65,8 +64,6 @@ impl Profiles {
 }
 
 pub struct MultiMesh {
-    app: SafePtrMut<VulkanApp>,
-
     vertices_size: u32,
 
     vertices_arena: BufferArena,
@@ -79,10 +76,8 @@ pub struct MultiMesh {
 }
 
 impl MultiMesh {
-    pub fn new(app: SafePtrMut<VulkanApp>, vertices_size: usize) -> Self {
+    pub fn new(vertices_size: usize) -> Self {
         Self {
-            app,
-
             vertices_size: vertices_size as u32,
 
             vertices_arena: BufferArena::new(BufferArena::MB, 0),
@@ -109,21 +104,23 @@ impl MultiMesh {
     pub fn get_profile_draw_count(&self, profile_idx: usize) -> u32 { self.profiles.get(profile_idx).draw_count }
 
     pub fn start(&mut self, flags: BufferFlags) {
-        self.vertices_buffer.create(&mut self.app,
+        let mut app = vulkan_app::get_mut();
+
+        self.vertices_buffer.create(&mut app,
             BufferArena::MB as usize,
             std::ptr::null(),
             vk::BufferUsageFlags::VERTEX_BUFFER,
             flags
         );
 
-        self.indices_buffer.create(&mut self.app,
+        self.indices_buffer.create(&mut app,
             BufferArena::MB as usize,
             std::ptr::null(),
             vk::BufferUsageFlags::INDEX_BUFFER,
             flags
         );
 
-        self.profiles.get_mut(0).buffer.create(&mut self.app,
+        self.profiles.get_mut(0).buffer.create(&mut app,
             BufferArena::MB as usize,
             std::ptr::null(),
             vk::BufferUsageFlags::INDIRECT_BUFFER,
@@ -132,14 +129,16 @@ impl MultiMesh {
     }
 
     pub fn destroy(&mut self) {
-        self.vertices_buffer.destroy(&mut self.app);
-        self.indices_buffer.destroy(&mut self.app);
+        let mut app = vulkan_app::get_mut();
+
+        self.vertices_buffer.destroy(&mut app);
+        self.indices_buffer.destroy(&mut app);
 
         match &mut self.profiles {
-            Profiles::Single(profile) => profile.buffer.destroy(&mut self.app),
+            Profiles::Single(profile) => profile.buffer.destroy(&mut app),
             Profiles::Multi(profiles) => {
                 for pf in profiles {
-                    pf.buffer.destroy(&mut self.app);
+                    pf.buffer.destroy(&mut app);
                 }
             }
         }
@@ -148,7 +147,7 @@ impl MultiMesh {
     pub fn create_profile(&mut self, flags: BufferFlags) -> usize {
         let mut buffer = RawBuffer::new();
 
-        buffer.create(&mut self.app,
+        buffer.create(&mut vulkan_app::get_mut(),
             BufferArena::KB as usize,
             std::ptr::null(),
             vk::BufferUsageFlags::INDIRECT_BUFFER,
@@ -186,11 +185,13 @@ impl MultiMesh {
         let indices_size = indices.len() * size_of::<u32>();
 
 
+        let mut app = vulkan_app::get_mut();
+
         let vertices_range = match self.vertices_arena.find_range(vertices_size as u32) {
             Some(range) => range,
             None => {
                 self.vertices_arena.grow(vertices_size as u32);
-                self.vertices_buffer.resize(&mut self.app,
+                self.vertices_buffer.resize(&mut app,
                     self.vertices_arena.get_capacity() as usize,
                     BufferResizeMode::Preserve
                 );
@@ -202,7 +203,7 @@ impl MultiMesh {
             Some(range) => range,
             None => {
                 self.indices_arena.grow(indices_size as u32);
-                self.indices_buffer.resize(&mut self.app,
+                self.indices_buffer.resize(&mut app,
                     self.indices_arena.get_capacity() as usize,
                     BufferResizeMode::Preserve
                 );
@@ -212,13 +213,13 @@ impl MultiMesh {
         };
 
 
-        self.vertices_buffer.update(&mut self.app,
+        self.vertices_buffer.update(&mut app,
             vertices_size,
             vertices_range.start as usize,
             vertices.as_ptr() as _,
         );
 
-        self.indices_buffer.update(&mut self.app,
+        self.indices_buffer.update(&mut app,
             indices_size,
             indices_range.start as usize,
             indices.as_ptr() as _,
@@ -258,7 +259,7 @@ impl MultiMesh {
 
         if profile.draw_count == 0 { return }
 
-        profile.buffer.update_and_resize(&mut self.app,
+        profile.buffer.update_and_resize(&mut vulkan_app::get_mut(),
             profile.indirect_data.len() * size_of::<vk::DrawIndexedIndirectCommand>(),
             0,
             profile.indirect_data.as_ptr() as _,

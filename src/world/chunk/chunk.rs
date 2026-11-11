@@ -1,4 +1,4 @@
-﻿use std::cell::RefCell;
+﻿use std::{cell::RefCell, collections::HashMap};
 use std::sync::Arc;
 use parking_lot::RwLock;
 
@@ -99,7 +99,7 @@ impl Chunk {
         if !content.inside_frustum { return }
 
         if self.data.need_regen_mesh() {
-            self.data.turn_off_flag(ChunkDataFlags::REGEN_MESH_FLAG);
+            self.data.turn_off_flag(ChunkDataFlags::REGEN_MESH);
 
             renderer.gen_mesh(&self.neighbors.read(), self.data.clone(), self.position);
         }
@@ -107,8 +107,8 @@ impl Chunk {
         content.renderer.draw(dt, renderer);
     }
 
-    pub fn update_neighbors(chunk: Arc<Chunk>, chunks_manager: &ChunksManager) {
-        let neighbors = NeighborsChunksGetter::new(chunks_manager, chunk.position, true);
+    pub fn update_neighbors(chunk: Arc<Chunk>, chunks: &HashMap<Vec3i, Option<Arc<Chunk>>>) {
+        let neighbors = NeighborsChunksGetter::new(chunks, chunk.position, true);
 
         if let Some(ref north) = neighbors.north { north.neighbors.write().south = Some(chunk.clone()) }
         if let Some(ref south) = neighbors.south { south.neighbors.write().north = Some(chunk.clone()) }
@@ -191,9 +191,8 @@ impl Chunk {
         return None;
     }
 
-    pub fn gen_mesh(mesh_result: &mut ChunkMeshResult) {
-        let guard = mesh_result.chunk_data.read_guard();
-        let neighbors_data = &mesh_result.neighbors_data;
+    pub fn gen_mesh(chunk_data: Arc<ChunkData>, neighbors_data: NeighborsChunksData, mesh_result: &mut ChunkMeshResult) {
+        let guard = chunk_data.read_guard();
 
         let chunk_pos = guard.get_position().as_vec3() * Self::CHUNK_SIZEF;
         let blocks_manager = block_registry::get();
@@ -211,11 +210,11 @@ impl Chunk {
             let mesh = &behaviors_state.0.get_model(id_state.state);
 
             let chunk_block = Vec3::new(x as f32, y as f32, z as f32);
-            let vertices = &mut mesh_result.vertices[properties.renderer_type as usize];
+            let vertices = mesh_result.get_vertices(properties.renderer_type);
             let mut draw = false;
 
             // add nothing faces
-            Self::add_face(&guard, neighbors_data, vertices, &mesh.nothing_vertices, chunk_block, chunk_pos, None, behaviors_state);
+            Self::add_face(&guard, &neighbors_data, vertices, &mesh.nothing_vertices, chunk_block, chunk_pos, None, behaviors_state);
 
 
             // up
@@ -225,7 +224,7 @@ impl Chunk {
             }
             else if y == Chunk::CHUNK_SIZE_MINUS_ONE.y { draw = true }
 
-            if draw { Self::add_face(&guard, neighbors_data, vertices, &mesh.up_vertices, chunk_block, chunk_pos, Some(Directions::Up), behaviors_state); }
+            if draw { Self::add_face(&guard, &neighbors_data, vertices, &mesh.up_vertices, chunk_block, chunk_pos, Some(Directions::Up), behaviors_state); }
             draw = false;
 
 
@@ -235,7 +234,7 @@ impl Chunk {
                 draw = Self::draw_face(behaviors_state, around, Directions::Down);
             }
 
-            if draw { Self::add_face(&guard, neighbors_data, vertices, &mesh.down_vertices, chunk_block, chunk_pos, Some(Directions::Down), behaviors_state) }
+            if draw { Self::add_face(&guard, &neighbors_data, vertices, &mesh.down_vertices, chunk_block, chunk_pos, Some(Directions::Down), behaviors_state) }
             draw = false;
 
 
@@ -249,7 +248,7 @@ impl Chunk {
                 draw = Self::draw_face(behaviors_state, around, Directions::South);
             }
 
-            if draw { Self::add_face(&guard, neighbors_data, vertices, &mesh.south_vertices, chunk_block, chunk_pos, Some(Directions::South), behaviors_state) }
+            if draw { Self::add_face(&guard, &neighbors_data, vertices, &mesh.south_vertices, chunk_block, chunk_pos, Some(Directions::South), behaviors_state) }
             draw = false;
 
 
@@ -263,7 +262,7 @@ impl Chunk {
                 draw = Self::draw_face(behaviors_state, around, Directions::North);
             }
 
-            if draw { Self::add_face(&guard, neighbors_data, vertices, &mesh.north_vertices, chunk_block, chunk_pos, Some(Directions::North), behaviors_state) }
+            if draw { Self::add_face(&guard, &neighbors_data, vertices, &mesh.north_vertices, chunk_block, chunk_pos, Some(Directions::North), behaviors_state) }
             draw = false;
 
 
@@ -277,7 +276,7 @@ impl Chunk {
                 draw = Self::draw_face(behaviors_state, around, Directions::East);
             }
 
-            if draw { Self::add_face(&guard, neighbors_data, vertices, &mesh.east_vertices, chunk_block, chunk_pos, Some(Directions::East), behaviors_state) }
+            if draw { Self::add_face(&guard, &neighbors_data, vertices, &mesh.east_vertices, chunk_block, chunk_pos, Some(Directions::East), behaviors_state) }
             draw = false;
 
 
@@ -291,7 +290,7 @@ impl Chunk {
                 draw = Self::draw_face(behaviors_state, around, Directions::West);
             }
 
-            if draw { Self::add_face(&guard, neighbors_data, vertices, &mesh.west_vertices, chunk_block, chunk_pos, Some(Directions::West), behaviors_state) }
+            if draw { Self::add_face(&guard, &neighbors_data, vertices, &mesh.west_vertices, chunk_block, chunk_pos, Some(Directions::West), behaviors_state) }
         }
         }
         }

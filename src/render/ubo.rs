@@ -1,15 +1,11 @@
 use ash::vk;
 
-use super::core::{VulkanApp, raw_buffer::BufferFlags, RawBuffer};
-use crate::utils::NullSafePtrMut;
-
+use super::core::{vulkan_app, raw_buffer::BufferFlags, RawBuffer};
 
 pub struct Ubo<T: Default> {
     pub data: T,
 
     pub buffer: RawBuffer,
-
-    app: NullSafePtrMut<VulkanApp>
 }
 
 impl<T: Default> Ubo<T> {
@@ -18,23 +14,19 @@ impl<T: Default> Ubo<T> {
             data: T::default(),
 
             buffer: RawBuffer::new(),
-
-            app: NullSafePtrMut::null(),
         }
     }
 
-    pub fn create(&mut self, app: &mut VulkanApp, flags: BufferFlags) {
-        self.buffer.create(app, size_of::<T>(), std::ptr::null(), vk::BufferUsageFlags::UNIFORM_BUFFER, flags);
-
-        self.app = NullSafePtrMut::new(app);
+    pub fn create(&mut self, flags: BufferFlags) {
+        self.buffer.create(&mut vulkan_app::get_mut(), size_of::<T>(), std::ptr::null(), vk::BufferUsageFlags::UNIFORM_BUFFER, flags);
     }
 
-    pub fn destroy(&mut self, app: &mut VulkanApp) {
-        self.buffer.destroy(app);
+    pub fn destroy(&mut self) {
+        self.buffer.destroy(&mut vulkan_app::get_mut());
     }
 
     pub fn flush_all_data(&mut self) {
         let ptr: *const T = &self.data;
-        self.buffer.update(&mut self.app, size_of::<T>(), 0, ptr as _);
+        self.buffer.update(&mut vulkan_app::get_mut(), size_of::<T>(), 0, ptr as _);
     }
 }

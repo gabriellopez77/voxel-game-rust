@@ -1,6 +1,4 @@
-﻿use std::cell::RefCell;
-use std::sync::Arc;
-use std::{
+﻿use std::{
     path::PathBuf,
     collections::HashMap,
     rc::Rc,
@@ -13,19 +11,14 @@ use image::DynamicImage;
 use crate::{
     math::Vec3,
     render::{
-        core::{VulkanApp, raw_buffer::BufferFlags},
-        vertices_data::BlockItemVertices,
-        Texture, Mesh,
+        Texture,
     },
     ui::ButtonsStyles,
-    resources::{ItemBlockModel, FontInfo},
-    utils::{NullSafePtrMut, SafePtrMut}
+    resources::{FontInfo, ModelsManager},
 };
 
 
 pub struct ResourcesManager {
-    app: NullSafePtrMut<VulkanApp>,
-
     pub shader_path: String,
     pub textures_path: String,
     pub models_path: String,
@@ -36,8 +29,7 @@ pub struct ResourcesManager {
     pub sky_bodies_texture: Texture,
 
     fonts: HashMap<&'static str, Rc<FontInfo>>,
-    models: HashMap<String, Arc<ItemBlockModel>>,
-    models_mesh: HashMap<String, Rc<RefCell<Mesh>>>,
+    pub models_manager: ModelsManager,
 
     pub ui_buttons_styles: ButtonsStyles,
 }
@@ -47,8 +39,6 @@ impl ResourcesManager {
         let project_path: &'static str = env!("CARGO_MANIFEST_DIR");
 
         Self {
-            app: NullSafePtrMut::null(),
-
             shader_path: format!(r"{project_path}\assets\shaders"),
             textures_path: format!(r"{project_path}\assets\textures"),
             models_path: format!(r"{project_path}\assets\models"),
@@ -60,42 +50,38 @@ impl ResourcesManager {
 
 
             fonts: HashMap::new(),
-            models: HashMap::new(),
-            models_mesh: HashMap::new(),
+            models_manager: ModelsManager::new(),
 
             ui_buttons_styles: ButtonsStyles::new(),
         }
     }
 
-    pub fn start(&mut self, app: &mut VulkanApp) {
-        self.app = NullSafePtrMut::new(app);
-
+    pub fn start(&mut self) {
         // read atlas and textures
-        {
-            let images = Self::get_files_in_directory(&format!("{}/blocks", self.textures_path), "png");
-            self.world_texture = Texture::create_from_atlas(app, &images, 256, 256);
-        }
-        {
-            let mut images = Self::get_files_in_directory(&format!("{}/ui", self.textures_path), "png");
-            let mut buttons_image = Self::get_files_in_directory(&format!("{}/ui/buttons", self.textures_path), "png");
-            images.append(&mut buttons_image);
-            self.ui_sprites_texture = Texture::create_from_atlas(app, &images, 256, 256);
-        }
-        {
-            let images = Self::get_files_in_directory(&format!("{}/fonts", self.textures_path), "png");
-            self.ui_fonts_texture = Texture::create_from_atlas(app, &images, 256, 256);
-        }
-        {
-            let images = [
-                PathBuf::from_str(&format!(r"{}\misc\moon.png", self.textures_path)).unwrap(),
-                //PathBuf::from_str(&format!(r"{}\misc\stars.png", self.textures_path)).unwrap(),
-                PathBuf::from_str(&format!(r"{}\misc\sun.png", self.textures_path)).unwrap(),
-                PathBuf::from_str(&format!(r"{}\error_404.png", self.textures_path)).unwrap(),
-            ];
+        let mut images = Vec::<PathBuf>::new();
 
-            self.sky_bodies_texture = Texture::create_from_atlas(app, &images, 96, 96);
-        }
 
+        let _ = Self::get_files_in_directory(&mut images, &format!("{}/blocks", self.textures_path), "png");
+        let _ = Self::get_files_in_directory(&mut images, &format!("{}/items", self.textures_path), "png");
+        self.world_texture = Texture::from_atlas(&images, 256, 256);
+
+        images.clear();
+        let _ = Self::get_files_in_directory(&mut images, &format!("{}/ui", self.textures_path), "png");
+        let _ = Self::get_files_in_directory(&mut images, &format!("{}/ui/buttons", self.textures_path), "png");
+        self.ui_sprites_texture = Texture::from_atlas(&images, 256, 256);
+
+        images.clear();
+        let _ = Self::get_files_in_directory(&mut images, &format!("{}/fonts", self.textures_path), "png");
+        self.ui_fonts_texture = Texture::from_atlas(&images, 256, 256);
+
+
+        let misc_images = [
+            PathBuf::from_str(&format!(r"{}\misc\moon.png", self.textures_path)).unwrap(),
+            PathBuf::from_str(&format!(r"{}\misc\sun.png", self.textures_path)).unwrap(),
+            PathBuf::from_str(&format!(r"{}\error_404.png", self.textures_path)).unwrap(),
+        ];
+
+        self.sky_bodies_texture = Texture::from_atlas(&misc_images, 96, 96);
 
         // load fonts
         {
@@ -103,15 +89,15 @@ impl ResourcesManager {
             self.fonts.insert("default", Rc::new(FontInfo::create_from_file(&path, "default_font", &self.ui_fonts_texture)));
         }
 
-        self.read_models();
+        self.models_manager.read_models(&self.models_path, &self.world_texture);
         self.ui_buttons_styles.load_styles(&format!("{}/ui/buttons/buttons.json", self.textures_path), &self.ui_sprites_texture);
     }
 
-    pub fn cleanup(&mut self, app: &mut VulkanApp) {
-        self.world_texture.destroy(app);
-        self.ui_sprites_texture.destroy(app);
-        self.ui_fonts_texture.destroy(app);
-        self.sky_bodies_texture.destroy(app);
+    pub fn cleanup(&mut self) {
+        self.world_texture.destroy();
+        self.ui_sprites_texture.destroy();
+        self.ui_fonts_texture.destroy();
+        self.sky_bodies_texture.destroy();
     }
 
     pub fn get_font(&self, name: &str) -> Rc<FontInfo> {
@@ -122,108 +108,25 @@ impl ResourcesManager {
         panic!("Resource not found: {}", name);
     }
 
-    pub fn get_model(&self, name: &str) -> Arc<ItemBlockModel> {
-        if let Some(model) = self.models.get(name) {
-            return model.clone();
-        }
-
-        // is guaranteed that contains the 'error_404' model
-        return self.models.get("error_404").unwrap().clone();
-    }
-
     pub fn read_texture(&self, relative_path: &str) -> DynamicImage {
         image::open(format!(r"{}\{relative_path}", self.textures_path)).expect("Failed to load texture")
     }
 
-    pub fn get_or_load_model_mesh(&mut self, name: &str, model: &ItemBlockModel) -> Rc<RefCell<Mesh>> {
-        if let Some(mesh) = self.models_mesh.get(name) {
-            return mesh.clone();
-        }
-
-        let mut unified_vertices = Vec::<BlockItemVertices>::with_capacity(
-            model.nothing_vertices.len() + model.up_vertices.len() +
-            model.down_vertices.len() + model.south_vertices.len() +
-            model.north_vertices.len() + model.west_vertices.len() +
-            model.east_vertices.len()
-        );
-
-        unified_vertices.extend_from_slice(&model.nothing_vertices);
-        unified_vertices.extend_from_slice(&model.up_vertices);
-        unified_vertices.extend_from_slice(&model.down_vertices);
-        unified_vertices.extend_from_slice(&model.south_vertices);
-        unified_vertices.extend_from_slice(&model.north_vertices);
-        unified_vertices.extend_from_slice(&model.west_vertices);
-        unified_vertices.extend_from_slice(&model.east_vertices);
-
-        let mut indices = Vec::new();
-        Self::gen_indices(unified_vertices.len(), &mut indices);
-
-        let mesh = Rc::new(RefCell::new(Mesh::new(SafePtrMut::from_ptr(self.app.get_raw()))));
-        mesh.borrow_mut().set(&unified_vertices, &indices, BufferFlags::VRAM | BufferFlags::ONCE);
-
-        self.models_mesh.insert(name.to_string(), mesh.clone());
-
-        return mesh.clone();
-    }
-
-    fn read_models(&mut self) {
-        let block_paths = Self::get_files_in_directory(&format!(r"{}\blocks", self.models_path), "json");
-        let items_paths = Self::get_files_in_directory(&format!(r"{}\items", self.models_path), "json");
-        let hand_path = format!(r"{}\misc\hand.json", self.models_path);
-
-        // load error model
-        let error_model = Arc::new(ItemBlockModel::read_error_model(&self.world_texture));
-        self.models.insert("error_404".to_string(), error_model.clone());
-
-        let hand_model = match ItemBlockModel::new(&self.models_path, &hand_path, &self.world_texture) {
-            Ok(model) => Arc::new(model),
-            Err(err) => {
-                println!("{err}");
-                error_model.clone()
-            }
-        };
-
-        self.models.insert("playerHand".to_string(), hand_model);
-
-
-        let mut load = |paths: &Vec<PathBuf>| {
-            for path in paths {
-                let name = path.file_stem().unwrap().to_str().unwrap().to_string();
-
-                let model = match ItemBlockModel::new(&self.models_path, &path.to_str().unwrap(), &self.world_texture) {
-                    Ok(model) => Arc::new(model),
-                    Err(err) => {
-                        println!("{err}");
-                        error_model.clone()
-                    }
-                };
-
-                self.models.insert(name, model);
-            }
-        };
-
-
-        load(&block_paths);
-        load(&items_paths);
-    }
-
-    pub fn get_files_in_directory(path: &str, extension: &str) -> Vec<PathBuf> {
+    pub fn get_files_in_directory(buffer: &mut Vec<PathBuf>, path: &str, extension: &str) -> Result<(), std::io::Error> {
         let dir = match std::fs::read_dir(path) {
             Ok(d) => d,
-            Err(err) => panic!("Error to read Dir: '{path}': {}", err.to_string()),
+            Err(err) => return Err(err),
         };
-
-        let mut files_path: Vec<PathBuf> = Vec::new();
 
         for file in dir {
             let file_path = file.unwrap().path();
 
             if let Some(file_extension) = file_path.extension() && file_extension == extension {
-                files_path.push(file_path);
+                buffer.push(file_path);
             }
         }
 
-        return files_path;
+        return Ok(());
     }
 
     pub fn gen_sphere(stacks: f32, slices: f32) -> (Vec<Vec3>, Vec<u32>) {

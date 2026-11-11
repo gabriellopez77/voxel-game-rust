@@ -10,7 +10,7 @@ layout(location = 0) out vec4 FragColor;
 
 void main()
 {
-    float yFac = min(1.0, abs(Normal.y) * 7.0);
+    float yFac = min(1.0, pow(abs(Normal.y), 0.65));
 
     if (Normal.y > 0.0) {
         discard;

@@ -2,10 +2,20 @@ use std::{collections::HashMap, sync::{Arc, Mutex}};
 use parking_lot::RwLock;
 
 use crate::{
-    math::{self, Vec3i}, render::ChunksRenderer, resources::{ThreadWorker, ThreadWorkerValue}, utils::ObjectPool, world::{
+    math::{self, Vec3i},
+    render::ChunksRenderer,
+    resources::{ThreadWorker, ThreadWorkerValue},
+    utils::ObjectPool,
+    world::{
         chunk::{
-            Chunk, NeighborsChunksData, chunk_data::{ChunkData, ChunkDataFlags},
-        }, entities::EntitiesManager, light_engine, player::Camera, world_gen::WorldGen,
+            Chunk,
+            NeighborsChunksData,
+            chunk_data::{ChunkData, ChunkDataFlags},
+        },
+        entities::EntitiesManager,
+        light_engine,
+        player::Camera,
+        world_gen::WorldGen,
     }
 };
 
@@ -162,6 +172,7 @@ impl ChunksManager {
 
 
         // add distant chunks to remove list
+        //let now = std::time::Instant::now();
         for (pos, ch) in &*self.chunks.read() {
             let distance = math::get_chunk_distance(player_chunk_pos, *pos);
 
@@ -172,9 +183,14 @@ impl ChunksManager {
                 self.ordered_chunks.push(ch.clone());
             }
         }
+        //println!("remove distance chunks: {}", now.elapsed().as_micros());
 
+        //let now = std::time::Instant::now();
         self.process_remove_chunks_list(entities_manager);
+        //println!("process remove chunks: {}", now.elapsed().as_micros());
 
+
+        //let now = std::time::Instant::now();
         let chunks = self.chunks.read();
 
         let start = player_chunk_pos - self.render_distance;
@@ -220,9 +236,12 @@ impl ChunksManager {
         }
         }
 
+        //println!("create new chunks: {}", now.elapsed().as_micros());
         std::mem::drop(chunks);
 
+        //let now = std::time::Instant::now();
         self.process_add_chunks_list();
+        //println!("process add chunks: {}", now.elapsed().as_micros());
     }
 
     fn process_chunks_gen(&mut self) {
@@ -253,6 +272,8 @@ impl ChunksManager {
     }
 
     fn process_add_chunks_list(&mut self) {
+        let mut chunks = self.chunks.write();
+
         while let Some((pos, chunk)) = self.add_chunks_list.pop() {
             if let Some(chunk) = chunk {
                 self.need_ordering_chunks = true;
@@ -260,13 +281,12 @@ impl ChunksManager {
                 self.pendings_chunks_count -= 1;
 
                 // maybe the chunk does not exits
-                match self.chunks.write().get_mut(&pos) {
+                match chunks.get_mut(&pos) {
                     Some(ch) => *ch = Some(chunk.clone()),
                     None => continue
                 };
 
-                Chunk::update_neighbors(chunk.clone(), self);
-                //*chunk.neighbors.write() = NeighborsChunksGetter::new(self, chunk.position, true);
+                Chunk::update_neighbors(chunk.clone(), &chunks);
 
                 // fix visual glitch
                 let neighbors_data = NeighborsChunksData::new_from_neighrbors(&chunk.neighbors.read());
@@ -281,15 +301,15 @@ impl ChunksManager {
                 });
             }
             else {
-                self.chunks.write().insert(pos, None);
+                chunks.insert(pos, None);
             }
         }
     }
 
     fn regen_neighbor_chunks(&self, neighbors_data: &NeighborsChunksData) {
-        if let Some(ref north) = neighbors_data.north { north.turn_on_flag(ChunkDataFlags::REGEN_MESH_FLAG); }
-        if let Some(ref south) = neighbors_data.south { south.turn_on_flag(ChunkDataFlags::REGEN_MESH_FLAG); }
-        if let Some(ref west) = neighbors_data.west { west.turn_on_flag(ChunkDataFlags::REGEN_MESH_FLAG); }
-        if let Some(ref east) = neighbors_data.east { east.turn_on_flag(ChunkDataFlags::REGEN_MESH_FLAG); }
+        if let Some(ref north) = neighbors_data.north { north.turn_on_flag(ChunkDataFlags::REGEN_MESH); }
+        if let Some(ref south) = neighbors_data.south { south.turn_on_flag(ChunkDataFlags::REGEN_MESH); }
+        if let Some(ref west) = neighbors_data.west { west.turn_on_flag(ChunkDataFlags::REGEN_MESH); }
+        if let Some(ref east) = neighbors_data.east { east.turn_on_flag(ChunkDataFlags::REGEN_MESH); }
     }
 }

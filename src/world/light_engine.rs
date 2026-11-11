@@ -181,7 +181,7 @@ pub fn update_light_in_border_neighbors(
         let data = chunk_data.read_guard();
         chunk_pos = data.get_position();
 
-        if light_type == LightType::Block && !data.flag_contains(ChunkDataFlags::CONTAINS_EMISSIVE_BLOCKS_FLAG) {
+        if light_type == LightType::Block && !data.flag_contains(ChunkDataFlags::CONTAINS_EMISSIVE_BLOCKS) {
             restore_queue(add_queue);
 
             return;
@@ -231,31 +231,31 @@ pub fn update_light_in_border_neighbors(
     update_light_in_border(chunk_data.clone(), LightType::Sky, None);
 
     if let Some(north) = neighbors_chunks_data.north {
-        north.turn_on_flag(ChunkDataFlags::LIGHT_COMPUTE_STAGE_FLAG);
+        north.turn_on_flag(ChunkDataFlags::LIGHT_COMPUTE_STAGE);
         update_light_in_border(north.clone(), LightType::Block, Some(Directions::South));
         update_light_in_border(north.clone(), LightType::Sky, Some(Directions::South));
-        north.turn_off_flag(ChunkDataFlags::LIGHT_COMPUTE_STAGE_FLAG)
+        north.turn_off_flag(ChunkDataFlags::LIGHT_COMPUTE_STAGE)
     }
     if let Some(south) = neighbors_chunks_data.south {
-        south.turn_on_flag(ChunkDataFlags::LIGHT_COMPUTE_STAGE_FLAG);
+        south.turn_on_flag(ChunkDataFlags::LIGHT_COMPUTE_STAGE);
         update_light_in_border(south.clone(), LightType::Block, Some(Directions::North));
         update_light_in_border(south.clone(), LightType::Sky, Some(Directions::North));
-        south.turn_off_flag(ChunkDataFlags::LIGHT_COMPUTE_STAGE_FLAG)
+        south.turn_off_flag(ChunkDataFlags::LIGHT_COMPUTE_STAGE)
     }
     if let Some(west) = neighbors_chunks_data.west {
-        west.turn_on_flag(ChunkDataFlags::LIGHT_COMPUTE_STAGE_FLAG);
+        west.turn_on_flag(ChunkDataFlags::LIGHT_COMPUTE_STAGE);
         update_light_in_border(west.clone(), LightType::Block, Some(Directions::East));
         update_light_in_border(west.clone(), LightType::Sky, Some(Directions::East));
-        west.turn_off_flag(ChunkDataFlags::LIGHT_COMPUTE_STAGE_FLAG)
+        west.turn_off_flag(ChunkDataFlags::LIGHT_COMPUTE_STAGE)
     }
     if let Some(east) = neighbors_chunks_data.east {
-        east.turn_on_flag(ChunkDataFlags::LIGHT_COMPUTE_STAGE_FLAG);
+        east.turn_on_flag(ChunkDataFlags::LIGHT_COMPUTE_STAGE);
         update_light_in_border(east.clone(), LightType::Block, Some(Directions::West));
         update_light_in_border(east.clone(), LightType::Sky, Some(Directions::West));
-        east.turn_off_flag(ChunkDataFlags::LIGHT_COMPUTE_STAGE_FLAG)
+        east.turn_off_flag(ChunkDataFlags::LIGHT_COMPUTE_STAGE)
     }
 
-    chunk_data.turn_off_flag(ChunkDataFlags::LIGHT_COMPUTE_STAGE_FLAG);
+    chunk_data.turn_off_flag(ChunkDataFlags::LIGHT_COMPUTE_STAGE);
 }
 
 pub fn compute_light_value(chunk_data: Arc<ChunkData>) {
@@ -281,7 +281,7 @@ pub fn compute_light_value(chunk_data: Arc<ChunkData>) {
             let light_filter = data.get_block_properties(chunk_block).light_filter;
 
             if light_emission > MIN_LEVEL {
-                data.turn_on_flag(ChunkDataFlags::CONTAINS_EMISSIVE_BLOCKS_FLAG);
+                data.turn_on_flag(ChunkDataFlags::CONTAINS_EMISSIVE_BLOCKS);
 
                 data.set_light(chunk_block, light_emission, LightType::Block);
                 add_block_queue.push_back(LightQueueData::new(chunk_data.clone(), chunk_block, light_emission, MIN_LEVEL));

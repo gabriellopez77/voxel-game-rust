@@ -1,9 +1,9 @@
 pub mod sky;
 pub mod clouds;
-pub mod celestial_bodies;
+pub mod sky_bodies;
 
 pub use {
     sky::Sky,
     clouds::Clouds,
-    celestial_bodies::SkyBodies,
+    sky_bodies::SkyBodies,
 };

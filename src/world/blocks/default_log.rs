@@ -74,7 +74,7 @@ impl ItemCreation for DefaultLog {
         properties.default_state = properties.get_states_idx(&[BlockStatesTypes::Axis(Axis::Y)]).unwrap() as u8;
 
         let center = Vec3::from1(8.0);
-        let base_model = args.resources.get_model(args.internal_name);
+        let base_model = args.resources.models_manager.get_model(args.internal_name);
 
         Self {
             properties: properties,

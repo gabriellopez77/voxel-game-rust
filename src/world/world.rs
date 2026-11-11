@@ -10,23 +10,12 @@ use crate::{
         Planet,
         Player,
         blocks::block_registry,
+        day_cycle::DayCycle,
         entities::EntitiesManager,
         particles::ParticlesManager,
         sky::Sky,
     }
 };
-
-
-pub struct WorldUpdateArgs<'a> {
-    pub events_queue: &'a mut VecDeque<GameEvents>,
-    pub inputs: &'a mut Inputs,
-    pub dt: f32,
-    pub tick: u32,
-    pub current_screen_id: ScreensId,
-    pub resources: &'a mut ResourcesManager,
-    pub game_state: GameStates,
-    pub game_flags: GameFlags,
-}
 
 pub struct WorldTickArgs<'a> {
     pub events_queue: &'a mut VecDeque<GameEvents>,
@@ -43,6 +32,7 @@ pub struct World {
 
     pub planet: Planet,
     pub sky: Sky,
+    pub day_cycle: DayCycle,
     pub particles_manager: ParticlesManager,
     pub entities_manager: EntitiesManager,
 
@@ -56,6 +46,7 @@ impl World {
 
             planet: Planet::new(),
             sky: Sky::new(),
+            day_cycle: DayCycle::new(),
             particles_manager: ParticlesManager::new(),
             entities_manager: EntitiesManager::new(),
 
@@ -70,18 +61,11 @@ impl World {
         self.planet.start();
 
         self.sky.start(resources, global_renderer);
+        self.day_cycle.start();
         self.particles_manager.start(global_renderer);
 
         self.chunks_renderer.start(global_renderer);
         self.entities_manager.start(global_renderer);
-    }
-
-    pub fn update(&mut self, args: &mut WorldUpdateArgs) {
-        if args.game_flags.contains(GameFlags::PAUSED) {
-            return;
-        }
-
-        self.sky.update(args.dt, &self.player.camera, self.planet.render_distance);
     }
 
     pub fn tick(&mut self, args: &mut WorldTickArgs) {
@@ -105,6 +89,8 @@ impl World {
 
         self.player.tick(args, &self.planet, &mut self.particles_manager, &mut self.entities_manager);
         self.planet.tick(self.player.get_pos(), &mut self.entities_manager);
+        self.day_cycle.tick();
+        self.sky.tick(self.day_cycle.get_tick(), &self.player.camera, self.planet.render_distance);
         self.entities_manager.tick(args.tick, args.resources, &mut self.planet, &mut self.particles_manager);
         self.particles_manager.tick(args.resources, &self.planet);
     }
@@ -137,31 +123,19 @@ impl World {
         ubo.data.first_person_proj.0 = self.player.camera.first_person_projection_matrix;
 
         // sky
-        ubo.data.sun_azimuty_color.0 = self.sky.sun_azimuty_color.normalized();
-        ubo.data.sky_color.0 = self.sky.sky_color.normalized();
-        ubo.data.light_color.0 = self.sky.light_color.normalized();
-        ubo.data.darkness_color.0 = self.sky.darkness_color.normalized();
-        ubo.data.ambient_color.0 = self.sky.ambient_color.normalized();
-
-        // clouds
-        ubo.data.clouds_color.0 = self.sky.clouds.color.normalized();
-        ubo.data.clouds_distance = self.sky.clouds.distance;
-        ubo.data.clouds_fog_density = self.sky.clouds.fog_density;
-
-        ubo.data.fog_color.0 = self.sky.fog_color.normalized();
-        ubo.data.fog_distance = self.sky.fog_norm_distance;
-        ubo.data.fog_density = self.sky.fog_density;
-        ubo.data.fog_enable = self.sky.fog_enabled as u32;
+        ubo.data.light_color.0 = self.day_cycle.light_color.normalized();
+        ubo.data.darkness_color.0 = self.day_cycle.darkness_color.normalized();
+        ubo.data.ambient_color.0 = self.day_cycle.ambient_color.normalized();
 
         // world
         ubo.data.render_distance = self.planet.render_distance as f32;
     }
 
-    pub fn cleanup(&mut self, global_renderer: &mut GlobalRenderer) {
+    pub fn cleanup(&mut self) {
         self.planet.stop();
 
         self.chunks_renderer.stop_mesh_worker();
-        self.chunks_renderer.cleanup(global_renderer);
+        self.chunks_renderer.cleanup();
     }
 
     pub fn leave(&mut self) {

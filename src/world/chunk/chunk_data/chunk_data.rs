@@ -23,11 +23,11 @@ use crate::{
 pub struct ChunkDataFlags(pub(super) u16);
 
 impl ChunkDataFlags {
-    pub const REGEN_MESH_FLAG: Self = Self(0b00000001);
-    pub const CONTAINS_EMISSIVE_BLOCKS_FLAG: Self = Self(0b00000010);
-    pub const LIGHT_COMPUTE_STAGE_FLAG: Self = Self(0b00000100);
+    pub const REGEN_MESH: Self = Self(0b00000001);
+    pub const CONTAINS_EMISSIVE_BLOCKS: Self = Self(0b00000010);
+    pub const LIGHT_COMPUTE_STAGE: Self = Self(0b00000100);
 
-    pub fn default() -> u16 { Self::LIGHT_COMPUTE_STAGE_FLAG.0 }
+    pub fn default() -> u16 { Self::LIGHT_COMPUTE_STAGE.0 }
 
     pub(super) fn contains(self, state: ChunkDataFlags) -> bool { self.0 & state.0 != 0 }
 }

@@ -23,6 +23,10 @@ pub const fn lerp(a: f32, b: f32, t: f32) -> f32 {
     a + (b - a) * t
 }
 
+pub const fn get_pixel_index(texture_width: u32, x: u32, y: u32) -> usize {
+    (x + texture_width * y) as usize
+}
+
 pub fn get_chunk_pos(global_coords: Vec3) -> Vec3i {
      Vec3i {
         x: (global_coords.x / Chunk::CHUNK_SIZEF.x).floor() as i32,

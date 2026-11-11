@@ -77,7 +77,7 @@ impl BlockProperties {
             name: args.name,
             id: new_id,
             default_state: 0,
-            model: args.resources.get_model(args.internal_name),
+            model: args.resources.models_manager.get_model(args.internal_name),
 
             states: Vec::new(),
 

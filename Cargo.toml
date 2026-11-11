@@ -18,6 +18,7 @@ strum = "0.28.0" # enums iterator and utils
 strum_macros = "0.28.0" # enums iterator and utils
 filetime = "0.2" # modified the files metada
 windows = { version = "0.58", features = ["Win32_Graphics_Dwm", "Win32_Foundation"] } # windows lib
+atomic_refcell = "0.1.14" # thread safe refcell
 
 # json
 serde = { version = "1.0.228", features = ["derive"] }

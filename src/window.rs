@@ -8,7 +8,7 @@ use glfw::WindowEvent;
 use crate::{
     inputs::Inputs,
     game::Game,
-    render::core::VulkanApp,
+    render::core::vulkan_app,
 };
 
 
@@ -53,10 +53,10 @@ impl Window {
         }
     }
 
-    pub fn run(&mut self, vulkan_app: &mut VulkanApp) {
-        vulkan_app.start(&self.window);
+    pub fn run(&mut self) {
+        vulkan_app::init(&self.window);
 
-        let mut game = Game::new(vulkan_app);
+        let mut game = Game::new();
         let mut inputs = Inputs::new();
 
         let mut imgui = imgui::Context::create();
@@ -73,7 +73,7 @@ impl Window {
 
                 match event {
                     WindowEvent::FramebufferSize(width, height) => {
-                        vulkan_app.resize(width, height, &mut self.glfw_instance, &self.window);
+                        vulkan_app::get_mut().resize(width, height, &mut self.glfw_instance, &self.window);
                         game.resize(width as f32, height as f32);
                         self.width = width as f32;
                         self.height = height as f32;
@@ -104,10 +104,10 @@ impl Window {
             last_frame = time;
 
 
-            vulkan_app.begin_frame(&self.window);
+            vulkan_app::get_mut().begin_frame(&self.window);
 
             if first_time {
-                game.start(vulkan_app, &mut imgui);
+                game.start(&mut imgui);
                 game.resize(self.width, self.height);
                 first_time = false;
             }
@@ -116,11 +116,11 @@ impl Window {
             game.render(dt, &mut imgui);
 
 
-            vulkan_app.end_frame();
+            vulkan_app::get_mut().end_frame();
             inputs.end_frame();
         }
 
-        game.cleanup(vulkan_app);
+        game.cleanup();
     }
 
     pub fn close(&mut self) {

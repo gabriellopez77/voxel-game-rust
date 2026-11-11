@@ -15,7 +15,7 @@ pub trait UiElement {
     fn set_size(&mut self, x: f32, y: f32);
     fn set_sizex(&mut self, x: f32) { self.set_size(x, self.get_size().y) }
     fn set_sizey(&mut self, y: f32) { self.set_size(self.get_size().x, y) }
-    fn set_sizev(&mut self, size: Vec2) { self.set_size(size.x, size.y);}
+    fn set_sizev(&mut self, size: Vec2) { self.set_size(size.x, size.y) }
 
     fn mouse_hover(&self, mouse_pos: Vec2) -> bool {
         let pos = self.get_pos();
@@ -34,7 +34,6 @@ pub trait UiElement {
     fn set_center(&mut self, other: &dyn UiElement) { self.set_posv(self.get_center(other)) }
     fn set_centerx(&mut self, other: &dyn UiElement) { self.set_posx(self.get_centerx(other)) }
     fn set_centery(&mut self, other: &dyn UiElement) { self.set_posy(self.get_centery(other)) }
-
 
     fn get_final(&self) -> Vec2 { self.get_pos() + self.get_size() }
     fn get_finalx(&self) -> f32 { self.get_pos().x + self.get_size().x }

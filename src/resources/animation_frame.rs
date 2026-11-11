@@ -22,52 +22,52 @@ pub struct AnimationFrame {
 
     run_mode: AnimationRunMode,
 
-    pub speed: f32,
+    pub speed: u32,
 
-    highest_key: f32,
-    time: f32,
+    highest_key: u32,
+    time: u32,
     run: bool,
 }
 
 impl AnimationFrame {
     pub fn new(run_mode: AnimationRunMode) -> Self {
         Self {
-            position_frames: KeyFrame::new(|key, a, b| Vec3::lerp(a, b, key)),
-            scale_frames: KeyFrame::new(|key, a, b| Vec3::lerp(a, b, key)),
-            rotation_frames: KeyFrame::new(|key, a, b| Vec3::lerp(a, b, key)),
+            position_frames: KeyFrame::new(|a, b, factor| Vec3::lerp(a, b, factor)),
+            scale_frames: KeyFrame::new(|a, b, factor| Vec3::lerp(a, b, factor)),
+            rotation_frames: KeyFrame::new(|a, b, factor| Vec3::lerp(a, b, factor)),
 
             run_mode,
 
-            speed: 1.0,
+            speed: 1,
 
-            highest_key: 0.0,
-            time: 0.0,
+            highest_key: 0,
+            time: 0,
             run: false,
         }
     }
 
     pub fn is_running(&self) -> bool { self.run }
 
-    pub fn start(&mut self, speed: f32, frames: Vec<(f32, Option<Vec3>, Option<Vec3>, Option<Vec3>)>) {
+    pub fn start(&mut self, speed: u32, frames: Vec<(u32, Option<Vec3>, Option<Vec3>, Option<Vec3>)>) {
         let mut positions = Vec::<(f32, Vec3)>::new();
         let mut scales = Vec::<(f32, Vec3)>::new();
         let mut rotations = Vec::<(f32, Vec3)>::new();
 
-        let mut highest_key = f32::MIN;
+        let mut highest_key = u32::MIN;
 
         for (key, position, scale, rotation) in &frames {
             highest_key = highest_key.max(*key);
 
             if let Some(position) = position {
-                positions.push((*key, *position));
+                positions.push((*key as f32, *position));
             }
 
             if let Some(scale) = scale {
-                scales.push((*key, *scale));
+                scales.push((*key as f32, *scale));
             }
 
             if let Some(rotation) = rotation {
-                rotations.push((*key, *rotation));
+                rotations.push((*key as f32, *rotation));
             }
         }
 
@@ -81,22 +81,22 @@ impl AnimationFrame {
 
     pub fn play(&mut self) {
         if !self.run {
-            self.time = 0.0;
+            self.time = 0;
             self.run = true;
         }
     }
 
     pub fn reset(&mut self) {
-        self.time = 0.0;
+        self.time = 0;
         self.run = false;
     }
 
-    pub fn update(&mut self, dt: f32) -> Option<(Transform, AnimationStatus)> {
+    pub fn update(&mut self) -> Option<(Transform, AnimationStatus)> {
         if !self.run && self.run_mode != AnimationRunMode::Repeat {
             return None;
         }
 
-        self.time += dt * self.speed;
+        self.time += self.speed;
 
         let mut finished = false;
 
@@ -105,16 +105,20 @@ impl AnimationFrame {
             finished = true;
 
             if self.run_mode == AnimationRunMode::Repeat {
-                self.time = 0.0;
+                self.time = 0;
                 self.run = true;
             }
         }
 
-        let position = self.position_frames.get(self.time);
-        let scale = self.scale_frames.get(self.time);
-        let rotation = self.rotation_frames.get(self.time);
+        self.position_frames.update(self.time as f32);
+        self.scale_frames.update(self.time as f32);
+        self.rotation_frames.update(self.time as f32);
 
-        let key_frame = Transform { position, scale, rotation };
+        let key_frame = Transform {
+            position: self.position_frames.get_value(),
+            scale: self.scale_frames.get_value(),
+            rotation: self.rotation_frames.get_value()
+        };
 
         return Some((key_frame, if finished { AnimationStatus::Finished } else { AnimationStatus::Running }));
     }

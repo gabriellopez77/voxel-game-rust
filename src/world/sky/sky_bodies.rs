@@ -1,4 +1,5 @@
-use std::cell::RefCell;
+use std::ops::Rem;
+use std::{cell::RefCell, f32};
 use std::rc::Rc;
 
 use rand::RngExt;
@@ -24,7 +25,6 @@ pub struct SkyBodies {
     bodies_rotation_gradient: KeyFrame<f32>,
 
     matrix: Matrix4,
-    stars_alpha: f32,
 }
 
 impl SkyBodies {
@@ -37,15 +37,10 @@ impl SkyBodies {
             stars_renderer: None,
             sun_moon_renderer: None,
 
-            stars_transparency_gradient: KeyFrame::new(|factor, current, next| {
-                current + (next - current) * factor
-            }),
-            bodies_rotation_gradient: KeyFrame::new(|factor, current, next| {
-                current + (next - current) * factor
-            }),
+            stars_transparency_gradient: KeyFrame::new(|current, next, factor| math::lerp(current, next, factor)),
+            bodies_rotation_gradient: KeyFrame::new(|current, next, factor| math::lerp(current, next, factor)),
 
             matrix: Matrix4::ZERO,
-            stars_alpha: 0.0,
         }
     }
 
@@ -133,46 +128,46 @@ impl SkyBodies {
 
 
         self.stars_transparency_gradient.set_frames(vec![
-            (00.0 * Sky::MINUTES_SCALE + 00.0, 1.0),
-            (04.0 * Sky::MINUTES_SCALE + 00.0, 1.0),
-            (05.0 * Sky::MINUTES_SCALE + 30.0, 0.0),
-            (18.0 * Sky::MINUTES_SCALE + 00.0, 0.0),
-            (18.0 * Sky::MINUTES_SCALE + 40.0, 1.0),
-            (24.0 * Sky::MINUTES_SCALE + 00.0, 1.0)
+            (0.0, 0.0),
+            (12500.0, 0.0),
+            (14000.0, 1.0),
+            (23000.0, 1.0),
+            (23500.0, 0.0),
         ]);
 
         self.bodies_rotation_gradient.set_frames(vec![
-            (00.0 * Sky::MINUTES_SCALE + 00.0, -090.0),
-            (05.0 * Sky::MINUTES_SCALE + 00.0,  000.0),
-            (12.0 * Sky::MINUTES_SCALE + 00.0,  090.0),
-            (18.0 * Sky::MINUTES_SCALE + 40.0,  180.0),
-            (24.0 * Sky::MINUTES_SCALE + 00.0,  270.0),
+            (0.0,   22.5),
+            (6000.0, 90.0),
+            (13000.0,  180.0),
+            (18000.0,  270.0),
+            (24000.0,  382.5),
         ]);
     }
 
-    pub fn update(&mut self, day_time: f32) {
-        let degrees = self.bodies_rotation_gradient.get(day_time);
-        let stars_alpha = self.stars_transparency_gradient.get(day_time);
+    pub fn tick(&mut self, cycle_tick: u32) {
+        self.bodies_rotation_gradient.update(cycle_tick as f32);
+        self.stars_transparency_gradient.update(cycle_tick as f32);
 
         let mut model_matrix = Matrix4::IDENTITY;
-        model_matrix.rotate_z(degrees);
+        model_matrix.rotate_z(self.bodies_rotation_gradient.get_value());
 
-        self.stars_alpha = stars_alpha;
         self.matrix = model_matrix;
     }
 
-    pub fn draw(&mut self, global_renderer: &mut GlobalRenderer) {
-        if self.stars_alpha > 0.0 {
-            global_renderer.set_push_constant(0, &self.matrix);
-            global_renderer.set_push_constant(Matrix4::SIZEOF, &self.stars_alpha);
+    pub fn draw(&mut self, renderer: &mut GlobalRenderer) {
+        let stars_transparency = self.stars_transparency_gradient.get_value();
+
+        if stars_transparency > 0.0 {
+            renderer.set_push_constant(0, &self.matrix);
+            renderer.set_push_constant(Matrix4::SIZEOF, &stars_transparency);
 
             let (mesh, material) = self.stars_renderer.as_mut().unwrap();
-            global_renderer.draw_instanced(&mesh, &mut material.borrow_mut(), Self::STARS_COUNT);
+            renderer.draw_instanced(&mesh, &mut material.borrow_mut(), Self::STARS_COUNT);
         }
 
-        global_renderer.set_push_constant(0, &self.matrix);
+        renderer.set_push_constant(0, &self.matrix);
 
         let (mesh, material) = self.sun_moon_renderer.as_mut().unwrap();
-        global_renderer.draw_instanced(&mesh, &mut material.borrow_mut(), 2);
+        renderer.draw_instanced(&mesh, &mut material.borrow_mut(), 2);
     }
 }
