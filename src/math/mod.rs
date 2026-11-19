@@ -1,7 +1,5 @@
 ﻿pub mod vec2;
 pub mod vec2i;
-pub mod vec2u8;
-pub mod vec2i16;
 
 pub mod vec3;
 pub mod vec3i;
@@ -25,8 +23,6 @@ pub use {
 
     vec2::Vec2,
     vec2i::Vec2i,
-    vec2u8::Vec2u8,
-    vec2i16::Vec2i16,
 
     vec3::Vec3,
     vec3i::Vec3i,

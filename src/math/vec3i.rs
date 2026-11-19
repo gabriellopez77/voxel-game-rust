@@ -15,16 +15,10 @@ pub struct Vec3i {
 impl Vec3i {
     pub const ZERO: Vec3i = Vec3i { x: 0, y: 0, z: 0 };
 
-    pub fn new(x: i32, y: i32, z: i32 ) -> Self { Self { x, y, z, } }
-    pub fn from1(value: i32) -> Self { Self { x: value, y: value, z: value } }
+    pub const fn new(x: i32, y: i32, z: i32 ) -> Self { Self { x, y, z, } }
+    pub const fn from1(value: i32) -> Self { Self { x: value, y: value, z: value } }
 
-    pub fn as_vec3(&self) -> Vec3 {
-        Vec3 {
-            x: self.x as f32,
-            y: self.y as f32,
-            z: self.z as f32,
-        }
-    }
+    pub const fn as_vec3(self) -> Vec3 { Vec3::new(self.x as f32, self.y as f32, self.z as f32) }
 }
 
 

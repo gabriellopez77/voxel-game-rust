@@ -1,10 +1,11 @@
+use strum_macros::EnumCount;
 use ash::vk::{self, Handle};
 
 use crate::{
     math::Vec4,
     render::{
         GlobalRenderer,
-        core::{PipelineLayout, vkutl,vulkan_app}
+        core::{vkutl, vulkan_app}
     },
     resources::ShadersCompiler
 };
@@ -33,7 +34,10 @@ impl VertexAttribInfo {
         let binding = self.current_binding;
         self.current_binding += 1;
 
-        debug_assert!(self.current_binding <= vkutl::MAX_VERTEX_BINDING_COUNT as u32, "max binding count is: {}", vkutl::MAX_VERTEX_BINDING_COUNT);
+        debug_assert!(
+            self.current_binding <= vkutl::MAX_VERTEX_BINDING_COUNT as u32,
+            "max binding count is: {}", vkutl::MAX_VERTEX_BINDING_COUNT
+        );
 
         self.bindings_info[binding as usize] = vk::VertexInputBindingDescription {
             binding: binding,
@@ -48,7 +52,10 @@ impl VertexAttribInfo {
         let index = self.current_attributes_index;
         self.current_attributes_index += 1;
 
-        debug_assert!(self.current_binding <= vkutl::MAX_VERTEX_ATTRIBUTES_COUNT as u32, "max attributes count is: {}", vkutl::MAX_VERTEX_ATTRIBUTES_COUNT);
+        debug_assert!(
+            self.current_binding <= vkutl::MAX_VERTEX_ATTRIBUTES_COUNT as u32,
+            "max attributes count is: {}", vkutl::MAX_VERTEX_ATTRIBUTES_COUNT
+        );
 
         self.attributes_info[index as usize] = vk::VertexInputAttributeDescription {
             location: self.current_location,
@@ -80,21 +87,22 @@ impl VertexAttribInfo {
     }
 }
 
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy, PartialEq, Eq, EnumCount)]
 pub enum MaterialType {
     Sky,
     ChunksOpaque,
-    ChunksAlpha,
-    Opaque,
-    Alpha,
+    GenericObject,
     Particle,
+    ChunksAlpha,
     FirstPerson,
     Ui,
 }
 
 pub struct Material {
     pipeline: vk::Pipeline,
-    pipeline_layout: PipelineLayout,
+    pipeline_layout: vk::PipelineLayout,
+
+    pub texture_idx: u32,
 
     material_type: MaterialType,
 
@@ -115,7 +123,9 @@ impl Material {
     pub fn new(shader_name: &'static str, material_type: MaterialType) -> Self {
         Self {
             pipeline: vk::Pipeline::null(),
-            pipeline_layout: PipelineLayout::new(),
+            pipeline_layout: vk::PipelineLayout::null(),
+
+            texture_idx: 0,
 
             material_type: material_type,
 
@@ -139,15 +149,7 @@ impl Material {
         self.destroy_pipeline();
     }
 
-    pub fn get_draw_info(&mut self,
-        global_renderer: &mut GlobalRenderer,
-        frame_index: usize
-    ) -> Option<(
-        vk::Pipeline,
-        vk::PipelineLayout,
-        [vk::DescriptorSet; vkutl::MAX_DESCRIPTORS_BINDING_COUNT],
-        u32
-    )> {
+    pub fn get_draw_info(&mut self, global_renderer: &mut GlobalRenderer) -> Option<vk::Pipeline> {
         if self.modified {
             self.destroy_pipeline();
             self.create_pipeline(global_renderer);
@@ -159,12 +161,7 @@ impl Material {
             return None;
         }
 
-        return Some((
-            self.pipeline,
-            self.pipeline_layout.get_layout(),
-            self.pipeline_layout.get_descriptors_sets(frame_index).clone(),
-            self.pipeline_layout.descriptors_count,
-        ));
+        return Some(self.pipeline);
     }
 
     pub fn set_attributes_info(&mut self, info: VertexAttribInfo)  {
@@ -198,12 +195,18 @@ impl Material {
     }
 
     fn create_pipeline(&mut self, global_renderer: &mut GlobalRenderer) {
-        self.pipeline_layout = global_renderer.global_pipeline_layout.clone();
+        self.pipeline_layout = global_renderer.global_pipeline_layout;
 
         const DYNAMIC_STATES: [vk::DynamicState; 2] = [ vk::DynamicState::VIEWPORT, vk::DynamicState::SCISSOR ];
 
-        let vertex_module = self.compile_shader(&mut global_renderer.shaders_compiler, shaderc::ShaderKind::Vertex, &self.vertex_shader_name);
-        let fragment_module = self.compile_shader(&mut global_renderer.shaders_compiler, shaderc::ShaderKind::Fragment, &self.fragment_shader_name);
+        let vertex_module = Self::compile_shader(
+            &mut global_renderer.shaders_compiler,
+            shaderc::ShaderKind::Vertex, &self.vertex_shader_name
+        );
+        let fragment_module = Self::compile_shader(
+            &mut global_renderer.shaders_compiler,
+            shaderc::ShaderKind::Fragment, &self.fragment_shader_name
+        );
 
         let app = vulkan_app::get();
 
@@ -231,11 +234,9 @@ impl Material {
             .topology(self.topology)
             .primitive_restart_enable(false);
 
-        let mut viewport_state = vk::PipelineViewportStateCreateInfo::default();
-        viewport_state.viewport_count = 1;
-        viewport_state.p_viewports = std::ptr::null();   // viewport is dynamic
-        viewport_state.scissor_count = 1;
-        viewport_state.p_scissors = std::ptr::null();   // scissor is dynamic
+        let viewport_state = vk::PipelineViewportStateCreateInfo::default()
+            .viewport_count(1)
+            .scissor_count(1);
 
         let rasterizer = vk::PipelineRasterizationStateCreateInfo::default()
             .polygon_mode(vk::PolygonMode::FILL)
@@ -284,7 +285,7 @@ impl Material {
                 .depth_stencil_state(&depth_stencil)
                 .color_blend_state(&color_blending)
                 .dynamic_state(&dynamic_state)
-                .layout(self.pipeline_layout.get_layout())
+                .layout(self.pipeline_layout)
                 .render_pass(app.render_pass)
                 .subpass(0)
                 .base_pipeline_handle(vk::Pipeline::null())
@@ -308,11 +309,10 @@ impl Material {
     }
 
     fn destroy_pipeline(&mut self) {
-        self.pipeline_layout.destroy(&mut vulkan_app::get_mut());
         vulkan_app::get_mut().destroy_graphics_pipeline(&mut self.pipeline);
     }
 
-    fn compile_shader(&self,
+    fn compile_shader(
         shaders_compiler: &mut ShadersCompiler,
         kind: shaderc::ShaderKind,
         path: &str

@@ -15,6 +15,10 @@ struct Quaternion {
     w: f32,
 }
 
+pub fn rand_range_f32(min: f32, max: f32) -> f32 {
+    min + fastrand::f32() * (max - min)
+}
+
 pub const fn ticks_from_seconds(seconds: f32) -> u32 {
     (seconds * Game::TICKS_PER_SECONDS as f32).floor() as u32
 }

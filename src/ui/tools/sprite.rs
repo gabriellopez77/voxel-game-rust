@@ -1,51 +1,58 @@
 ﻿use crate::{
-    math::{Color4b, Vec2, Vec2i16},
-    render::{
-        UiRenderer,
-        Texture,
-        vertices_data::SpritesVertices,
-    },
-    ui::tools::UiElement,
-    resources::TexCoords,
+    math::{Color4b, Vec2, Vec4}, render::{
+        Texture, UiRenderer, vertices_data::SpritesVertices,
+    }, resources::TexCoords, ui::tools::UiElement,
 };
 
 
 pub struct Sprite {
     position: Vec2,
     size: Vec2,
-    uv: TexCoords,
-    texture_idx: u8,
+    uv: Vec4,
+    texture_idx: u32,
 
     pub color: Color4b,
 }
 
 impl UiElement for Sprite {
     fn get_pos(&self) -> Vec2 { self.position }
-    fn set_pos(&mut self, x: f32, y: f32) { self.position = Vec2{ x, y } }
+    fn set_pos(&mut self, x: f32, y: f32) { self.position = Vec2::new(x, y) }
 
     fn get_size(&self) -> Vec2 { self.size }
-    fn set_size(&mut self, x: f32, y: f32) { self.size = Vec2{ x, y } }
+    fn set_size(&mut self, x: f32, y: f32) { self.size = Vec2::new(x, y) }
 }
 
 impl Sprite {
     pub const fn new() -> Self {
         Self {
-            color: Color4b {r: 255, g: 255, b: 255, a: 255},
             position: Vec2::ZERO,
             size: Vec2::ZERO,
-            uv: TexCoords::ZERO,
-            texture_idx: u8::MAX,
+            uv: Vec4::ZERO,
+            texture_idx: u32::MAX,
+
+            color: Color4b::WHITE,
         }
     }
 
-    pub fn set_texture_from_coords(&mut self, texture_idx: u8, uv: TexCoords) {
-        self.texture_idx = texture_idx;
-        self.uv = uv;
+    pub fn from(position: Vec2, size: Vec2, texture: &Texture, name: &str, color: Color4b) -> Self {
+         Self {
+             position,
+             size,
+             uv: texture.get_coords(name).to_uv(),
+             texture_idx: texture.get_idx(),
+
+             color,
+         }
+    }
+
+    pub fn set_texture_from_coords(&mut self, coords: &TexCoords) {
+        self.texture_idx = coords.get_idx();
+        self.uv = coords.to_uv();
     }
 
     pub fn set_texture(&mut self, tex: &Texture, name: &str) {
-        self.texture_idx = tex.raw_texture.inxeding_idx as u8;
-        self.uv = tex.get_coords(name);
+        self.texture_idx = tex.get_idx();
+        self.uv = tex.get_coords(name).to_uv();
     }
 
     pub fn draw(&self, renderer: &mut UiRenderer) {
@@ -53,8 +60,8 @@ impl Sprite {
         let size = self.get_size();
 
         renderer.add_sprite(SpritesVertices{
-            position: Vec2i16::new(pos.x as i16, pos.y as i16),
-            size: Vec2i16::new(size.x as i16, size.y as i16),
+            position: [pos.x as i16, pos.y as i16],
+            size: [size.x as i16, size.y as i16],
             uv: self.uv,
             color: self.color,
             texture_idx: self.texture_idx,

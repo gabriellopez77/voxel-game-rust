@@ -2,7 +2,7 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use crate::{
-    math::{Vec3, Vec4},
+    math::{Vec4},
     render::{
         GlobalRenderer,
         Material,
@@ -17,8 +17,8 @@ use crate::{
 pub struct BlockSelection {
     renderer: Option<(Mesh, Rc<RefCell<Material>>)>,
 
-    position: Vec3,
-    size: Vec3,
+    position: Vec4,
+    size: Vec4,
 
     visible: bool,
 }
@@ -28,8 +28,8 @@ impl BlockSelection {
         Self {
             renderer: None,
 
-            position: Vec3::ZERO,
-            size: Vec3::ZERO,
+            position: Vec4::ZERO,
+            size: Vec4::ZERO,
 
             visible: false,
         }
@@ -44,8 +44,8 @@ impl BlockSelection {
 
     pub fn update(&mut self, result: &Option<RaycastingResult>) {
         if let Some(result) = result {
-            self.position = result.block_selection_box.get_min();
-            self.size = result.block_selection_box.get_size();
+            self.position = Vec4::from3(result.block_selection_box.get_min(), 0.0);
+            self.size = Vec4::from3(result.block_selection_box.get_size(), 0.0);
             self.visible = true;
         }
         else {
@@ -57,8 +57,8 @@ impl BlockSelection {
         if !self.visible { return }
 
         let renderer = self.renderer.as_mut ().unwrap();
-        global_renderer.set_push_constant(0, &self.position);
-        global_renderer.set_push_constant(size_of::<Vec4>(), &self.size);
+        global_renderer.set_push_constant(&self.position);
+        global_renderer.set_push_constant(&self.size);
         global_renderer.draw(&renderer.0, &mut renderer.1.borrow_mut());
 
     }

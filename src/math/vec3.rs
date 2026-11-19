@@ -36,35 +36,21 @@ impl Vec3 {
     }
 
 
-    pub const fn as_vec3i(&self) -> Vec3i {
-        Vec3i {
-            x: self.x as i32,
-            y: self.y as i32,
-            z: self.z as i32,
-        }
-    }
+    pub const fn as_vec3i(self) -> Vec3i { Vec3i::new(self.x as i32, self.y as i32, self.z as i32) }
 
-    pub const fn from_arr(arr: [f32; 3]) -> Self {
-        Self {
-            x: arr[0],
-            y: arr[1],
-            z: arr[2],
-        }
-    }
+    pub const fn from_arr(arr: [f32; 3]) -> Self { Self::new(arr[0], arr[1], arr[2]) }
 
-    pub fn dot(&self, other: Self) -> f32 {
-        let temp = *self * other;
+    pub fn dot(self, other: Self) -> f32 {
+        let temp = self * other;
 
         temp.x + temp.y + temp.z
     }
 
-    pub fn normalized(&self) -> Self {
-        let temp = *self;
-
-        temp * 1.0 / temp.dot(temp).sqrt()
+    pub fn normalized(self) -> Self {
+        self * 1.0 / self.dot(self).sqrt()
     }
 
-    pub fn cross(&self, other: Self) -> Self {
+    pub fn cross(self, other: Self) -> Self {
         Self {
             x: self.y * other.z - self.z * other.y,
             y: self.z * other.x - self.x * other.z,
@@ -72,7 +58,7 @@ impl Vec3 {
         }
     }
 
-    pub fn length(&self) -> f32 { ((self.x * self.x) + (self.y * self.y) + (self.z * self.z)).sqrt() }
+    pub fn length(self) -> f32 { ((self.x * self.x) + (self.y * self.y) + (self.z * self.z)).sqrt() }
 }
 
 

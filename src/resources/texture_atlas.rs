@@ -1,13 +1,12 @@
 use std::path::PathBuf;
-use crate::math::Vec2;
-use crate::resources::TexCoords;
+use crate::math::Vec4;
 
 
-pub fn create(images_path: &[PathBuf], width: i32, height: i32) -> (Vec<u8>, Vec<(String, (Vec2, TexCoords))>) {
+pub fn create(images_path: &[PathBuf], width: i32, height: i32) -> (Vec<u8>, Vec<(String, Vec4)>) {
     let mut root = Node::new(0, 0, width, height);
 
     let buffer_size = (width * height * 4) as usize;
-    let mut images_coords: Vec<(String, (Vec2, TexCoords))> = Vec::with_capacity(images_path.len());
+    let mut images_coords: Vec<(String, Vec4)> = Vec::with_capacity(images_path.len());
     let mut atlas_pixels: Vec<u8> = vec![0; buffer_size];
 
     for path in images_path {
@@ -15,13 +14,14 @@ pub fn create(images_path: &[PathBuf], width: i32, height: i32) -> (Vec<u8>, Vec
         let file_name = path.file_stem().unwrap().to_str().unwrap().to_string();
 
         if let Some(ref rect) = add_image(&mut root, &image, &mut atlas_pixels, width) {
-            let coords = TexCoords::newi(
-                rect.x, rect.y,
-                rect.x + rect.width,
-                rect.y + rect.height
-            ).normalized(Vec2::new(width as f32, height as f32));
+            let coords = Vec4::new(
+                (rect.x) as f32,
+                (rect.y) as f32,
+                (rect.x + rect.width) as f32,
+                (rect.y + rect.height) as f32
+            );
 
-            images_coords.push((file_name, (Vec2::new(image.width() as f32, image.height() as f32), coords)));
+            images_coords.push((file_name, coords));
         }
         else { println!("Error to Insert: {file_name}") }
     }

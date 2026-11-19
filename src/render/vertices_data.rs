@@ -1,5 +1,4 @@
 ﻿use crate::math::*;
-use crate::resources::TexCoords;
 
 
 pub const SPRITES_INDICES: [u32; 6] = [ 0, 1, 2, 2, 3, 0 ];
@@ -227,21 +226,22 @@ pub struct GlobalUboData {
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct SpritesVertices {
-    pub position: Vec2i16,
-    pub size: Vec2i16,
-    pub uv: TexCoords,
+    pub position: [i16; 2],
+    pub size: [i16; 2],
+    pub uv: Vec4,
     pub color: Color4b,
-    pub texture_idx: u8,
+    pub texture_idx: u32,
 }
 
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct TextVertices {
-    pub position: Vec2i16,
-    pub size: Vec2u8,
-    pub uv: TexCoords,
-    pub advance: Vec2i16,
+    pub position: [i16; 2],
+    pub size: [u8; 2],
+    pub uv: Vec4,
+    pub advance: [i16; 2],
     pub color: Color3b,
+    pub texture_idx: u32,
 }
 
 
@@ -278,7 +278,7 @@ pub struct CloudsVertices {
 #[derive(Clone, Copy)]
 pub struct SkyBodiesVertices {
     pub matrix: Matrix4,
-    pub uv: TexCoords,
+    pub uv: Vec4,
     pub color: Vec4,
 }
 
@@ -288,20 +288,20 @@ pub struct ParticlesVertices {
     pub position: Vec3,
     pub scale: Vec3,
     pub rotation: Vec3,
-    pub uv: TexCoords,
+    pub uv: Vec4,
     pub light_levels: u8,
-    pub texture_idx: u8,
+    pub texture_idx: u32,
 }
 
 #[repr(C)]
 #[derive(Clone, Copy, Default)]
 pub struct EntitiesCubesVertices {
-    pub up_tex_coords: TexCoords,
-    pub down_tex_coords: TexCoords,
-    pub south_tex_coords: TexCoords,
-    pub north_tex_coords: TexCoords,
-    pub west_tex_coords: TexCoords,
-    pub east_tex_coords: TexCoords,
+    pub up_tex_coords: Vec4,
+    pub down_tex_coords: Vec4,
+    pub south_tex_coords: Vec4,
+    pub north_tex_coords: Vec4,
+    pub west_tex_coords: Vec4,
+    pub east_tex_coords: Vec4,
 
     pub color: Color4b,
     pub texture_idx: u32,

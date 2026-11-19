@@ -37,18 +37,14 @@ pub struct FirstPerson {
     need_play_interact_anim: bool,
     bobbing_anim: AnimationFrame,
 
-    swap_down_anim_transform: Transform,
-    swap_up_anim_transform: Transform,
-    interact_anim_transform: Transform,
-
     bobbing_translate: Vec3,
     camera_translate: Vec3,
-    idle_translate: Vec3,
+    //idle_translate: Vec3,
 
     last_item: ItemType,
 
     //pub hand_transform_test: Transform,
-    pub item_transform_test: Transform,
+    //pub item_transform_test: Transform,
 }
 
 impl FirstPerson {
@@ -70,19 +66,15 @@ impl FirstPerson {
             need_play_interact_anim: false,
             bobbing_anim: AnimationFrame::new(AnimationRunMode::Once),
 
-            swap_down_anim_transform: Transform::new(),
-            swap_up_anim_transform: Transform::new(),
-            interact_anim_transform: Transform::new(),
-
             bobbing_translate: Vec3::ZERO,
 
             camera_translate: Vec3::ZERO,
-            idle_translate: Vec3::ZERO,
+            //idle_translate: Vec3::ZERO,
 
             last_item: ItemType::Item(0),
 
             //hand_transform_test: Transform { position: Vec3::new(0.175, -0.42, -0.35), rotation: Vec3::new(110.0, 0.0, 0.0), scale: Vec3::from1(0.35) },
-            item_transform_test: Transform { position: Vec3::new(-0.2, 0.05, -0.6), rotation: Vec3::new(-90.0, 0.0, 0.0), scale: Vec3::from1(0.68) },
+            //item_transform_test: Transform { position: Vec3::new(-0.13, 0.05, -0.45), rotation: Vec3::new(-90.0, 0.0, 0.0), scale: Vec3::from1(0.5) },
         }
     }
 
@@ -98,20 +90,23 @@ impl FirstPerson {
 
         self.interact_anim.start(4, vec![
             (0, Some(Vec3::ZERO), None, Some(Vec3::ZERO)),
-            (10, Some(Vec3::new(-0.1, 0.075, 0.0)), None, Some(Vec3::new(20.0, 55.0, 0.0))),
+            (10, Some(Vec3::new(-0.1, 0.075, 0.0)), None, Some(Vec3::new(20.0, 50.0, 0.0))),
             (20, Some(Vec3::new(-0.1, -0.2, 0.0)), None, None),
             (30, Some(Vec3::ZERO), None, Some(Vec3::ZERO)),
         ]);
 
         self.bobbing_anim.start(1, vec![
             (0, Some(Vec3::new(0.0, 0.0, 0.0)), None, None),
-            (10, Some(Vec3::new(-0.04, 0.03, 0.0)), None, None),
+            (10, Some(Vec3::new(-0.04, 0.02, 0.0)), None, None),
             (20, Some(Vec3::new(0.0, 0.0, 0.0)), None, None),
-            (30, Some(Vec3::new(0.04, 0.03, 0.0)), None, None),
+            (30, Some(Vec3::new(0.04, 0.02, 0.0)), None, None),
             (40, Some(Vec3::new(0.0, 0.0, 0.0)), None, None),
         ]);
 
-        self.material = Some(global_renderer.get_material("firstPerson"));
+        let material = global_renderer.get_material("firstPerson");
+        material.borrow_mut().texture_idx = resources.world_texture.get_idx();
+
+        self.material = Some(material);
 
         let hand_model = resources.models_manager.get_hand_model();
         self.hand_model_info = Some((hand_model.clone(), resources.models_manager.get_hand_model().get_mesh().1));
@@ -128,15 +123,11 @@ impl FirstPerson {
     ) {
         self.light_levels = light_levels;
 
-        self.swap_down_anim_transform = Transform::new();
-        self.swap_up_anim_transform = Transform::new();
-        self.interact_anim_transform = Transform::new();
+        let mut swap_down_anim_transform = Transform::new();
+        let mut swap_up_anim_transform = Transform::new();
+        let mut interact_anim_transform = Transform::new();
 
-        let mut new_item = ItemType::Item(0);
-
-        if let Some(item) = hand_item.get_item_type() {
-            new_item = item;
-        }
+        let new_item = hand_item.get_item_type().unwrap_or(ItemType::Item(0));
 
         if self.last_item != new_item {
             self.swap_down_anim.play();
@@ -147,7 +138,8 @@ impl FirstPerson {
         if let Some((result, status)) = self.swap_down_anim.update() {
             if status == AnimationStatus::Finished {
                 if let Some((item, _)) = hand_item.get_as_block() {
-                    let item_model = item.get_model(item.get_default_state());
+                    let item_model = item.get_default_model();
+
                     self.item_model_info = Some((
                         BlockIdState::new(item.get_properties().id, item.get_default_state()),
                         item_model.get_mesh().1
@@ -159,15 +151,12 @@ impl FirstPerson {
 
                 self.swap_up_anim.play();
             }
-            else {
-                self.swap_down_anim_transform = result;
-            }
+
+            swap_down_anim_transform = result;
         }
 
-        if let Some((result, status)) = self.swap_up_anim.update() {
-            if status == AnimationStatus::Running {
-                self.swap_down_anim_transform = result;
-            }
+        if let Some((result, _)) = self.swap_up_anim.update() {
+            swap_up_anim_transform = result;
         }
 
 
@@ -191,9 +180,8 @@ impl FirstPerson {
 
                 self.need_play_interact_anim = false;
             }
-            else {
-                self.interact_anim_transform = result;
-            }
+
+            interact_anim_transform = result;
         }
 
 
@@ -244,50 +232,41 @@ impl FirstPerson {
 
 
 
-        if let Some((hand_model, _)) = &self.hand_model_info {
-            let mut hand_mat = Matrix4::IDENTITY;
-            hand_mat.rotatev_xyz(self.camera_translate);
+        let mut hand_mat = Matrix4::IDENTITY;
+        hand_mat.rotatev_xyz(self.camera_translate);
 
-            //hand_mat.rotatev_xyz(self.idle_translate);
+        //hand_mat.rotatev_xyz(self.idle_translate);
 
-            let display_info = &hand_model.display_info.firstperson;
+        let hand_transform = args.resources.models_manager.get_right_hand_transform();
 
-            hand_mat.translatev(display_info.position);
-            hand_mat.translatev(self.swap_down_anim_transform.position);
-            hand_mat.translatev(self.swap_up_anim_transform.position);
-            hand_mat.translatev(self.interact_anim_transform.position);
-            hand_mat.translatev(self.bobbing_translate);
+        hand_mat.translatev(hand_transform.position);
+        hand_mat.translatev(swap_down_anim_transform.position);
+        hand_mat.translatev(swap_up_anim_transform.position);
+        hand_mat.translatev(interact_anim_transform.position);
+        hand_mat.translatev(self.bobbing_translate);
 
-            let interact_anim_rot_origin = Vec3::new(
-                display_info.scale.x * 0.5,
-                display_info.scale.y * 0.5,
-                display_info.scale.z
-            );
-            hand_mat.translatev(interact_anim_rot_origin);
-            hand_mat.rotatev_xyz(self.swap_down_anim_transform.rotation);
-            hand_mat.rotatev_xyz(self.swap_up_anim_transform.rotation);
-            hand_mat.translatev(-interact_anim_rot_origin);
+        hand_mat.translatev(hand_transform.scale * 0.5);
+        hand_mat.rotatev_xyz(swap_down_anim_transform.rotation);
+        hand_mat.rotatev_xyz(swap_up_anim_transform.rotation);
+        hand_mat.translatev(hand_transform.scale * -0.5);
 
-            hand_mat.translatev((Vec3::new(2.0, 6.0, 2.0) / 16.0)  * 0.5);
-            hand_mat.rotatev_xyz(self.interact_anim_transform.rotation);
-            hand_mat.rotatev_xyz(display_info.rotation);
-            hand_mat.translatev((Vec3::new(2.0, 6.0, 2.0) / 16.0) * -0.5);
+        hand_mat.translatev((Vec3::new(2.0, 6.0, 2.0) / 16.0)  * 0.5);
+        hand_mat.rotatev_xyz(interact_anim_transform.rotation);
+        hand_mat.rotatev_xyz(hand_transform.rotation);
+        hand_mat.translatev((Vec3::new(2.0, 6.0, 2.0) / 16.0) * -0.5);
 
-            hand_mat.scalev(display_info.scale);
+        hand_mat.scalev(hand_transform.scale);
 
-            self.hand_transform.new_frame();
-            self.hand_transform.set_from_matrix(&hand_mat);
+        self.hand_transform.new_frame();
+        self.hand_transform.set_from_matrix(&hand_mat);
 
-            if let Some((id_state, _)) = &self.item_model_info {
-                let behaviors = block_registry::get().get(*id_state);
-                let item_model = behaviors.get_model(behaviors.get_default_state());
+        if let Some((id_state, _)) = &self.item_model_info {
+            let item_model = block_registry::get().get(*id_state).get_default_model();
 
-                let item_mat = hand_mat * item_model.display_info.firstperson.to_matrix_origin_center();
-                //let item_mat = hand_mat * self.item_transform_test.to_matrix_origin_center();
+            let item_mat = hand_mat * item_model.display_info.firstperson.to_matrix_origin_center();
 
-                self.item_transform.new_frame();
-                self.item_transform.set_from_matrix(&item_mat);
-            }
+            self.item_transform.new_frame();
+            self.item_transform.set_from_matrix(&item_mat);
         }
     }
 
@@ -295,20 +274,23 @@ impl FirstPerson {
         let light_levels = self.light_levels as u32;
 
         if let Some((_, mesh)) = &self.hand_model_info {
-            let hand_transform = self.hand_transform.get_transform(tick_alpha);
-            let hand_mat = hand_transform.to_matrix();
+            let material = self.material.as_mut().unwrap();
 
-            global_renderer.set_push_constant(0, &hand_mat);
-            global_renderer.set_push_constant(Matrix4::SIZEOF, &light_levels);
-            global_renderer.draw(&mesh.borrow(), &mut self.material.as_mut().unwrap().borrow_mut());
+            let hand_mat = self.hand_transform.get_transform(tick_alpha).to_matrix();
+
+            global_renderer.set_push_constant(&hand_mat);
+            global_renderer.set_push_constant(&light_levels);
+            global_renderer.set_push_constant(&material.borrow().texture_idx);
+            global_renderer.draw(&mesh.borrow(), &mut material.borrow_mut());
 
             if let Some((_, mesh)) = &self.item_model_info {
                 let item_transform = self.item_transform.get_transform(tick_alpha);
                 let item_mat = item_transform.to_matrix();
 
-                global_renderer.set_push_constant(0, &item_mat);
-                global_renderer.set_push_constant(Matrix4::SIZEOF, &light_levels);
-                global_renderer.draw(&mesh.borrow(), &mut self.material.as_mut().unwrap().borrow_mut());
+                global_renderer.set_push_constant(&item_mat);
+                global_renderer.set_push_constant(&light_levels);
+                global_renderer.set_push_constant(&material.borrow().texture_idx);
+                global_renderer.draw(&mesh.borrow(), &mut material.borrow_mut());
             }
         }
     }

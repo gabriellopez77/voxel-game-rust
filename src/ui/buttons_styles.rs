@@ -25,35 +25,32 @@ impl ButtonsStyles {
         let json_info: HashMap<String, JsonStyleInfo> = serde_json::from_str(&file_content).unwrap();
 
         for (name, info) in json_info {
-            let tex_coords = ui_texture.get_coords(&name).denormalized(ui_texture.get_size());
+            let tex_coords = ui_texture.get_coords(&name).normalized();
 
             let style_info = ButtonStyleInfo {
-                hover_tex: tex_coords.get_sub_tex(
+                hover_tex: tex_coords.get_sub_coords(
                     info.hover_tex[0],
                     info.hover_tex[1],
                     info.hover_tex[2],
                     info.hover_tex[3],
-                ).normalized(ui_texture.get_size()),
+                ),
                 hover_corner: info.hover_corner as u8,
-                hover_corner_norm: info.hover_corner / ui_texture.get_size().x,
 
-                default_tex: tex_coords.get_sub_tex(
+                default_tex: tex_coords.get_sub_coords(
                     info.default_tex[0],
                     info.default_tex[1],
                     info.default_tex[2],
                     info.default_tex[3],
-                ).normalized(ui_texture.get_size()),
+                ),
                 default_corner: info.default_corner as u8,
-                default_corner_norm: info.default_corner / ui_texture.get_size().x,
 
-                pressed_tex: tex_coords.get_sub_tex(
+                pressed_tex: tex_coords.get_sub_coords(
                     info.pressed_tex[0],
                     info.pressed_tex[1],
                     info.pressed_tex[2],
                     info.pressed_tex[3],
-                ).normalized(ui_texture.get_size()),
+                ),
                 pressed_corner: info.pressed_corner as u8,
-                pressed_corner_norm: info.pressed_corner / ui_texture.get_size().x,
             };
 
             self.styles.insert(name, style_info);
@@ -69,15 +66,12 @@ impl ButtonsStyles {
 pub struct ButtonStyleInfo {
     pub hover_tex: TexCoords,
     pub hover_corner: u8,
-    pub hover_corner_norm: f32,
 
     pub default_tex: TexCoords,
     pub default_corner: u8,
-    pub default_corner_norm: f32,
 
     pub pressed_tex: TexCoords,
     pub pressed_corner: u8,
-    pub pressed_corner_norm: f32,
 }
 
 #[derive(Deserialize)]

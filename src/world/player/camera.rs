@@ -25,7 +25,7 @@ struct Plane {
 }
 
 impl Plane {
-    pub fn distance(&self, p: Vec3) -> f32 { Vec3::dot(&self.normal, p) + self.d }
+    pub fn distance(self, p: Vec3) -> f32 { Vec3::dot(self.normal, p) + self.d }
 }
 
 pub struct Camera {

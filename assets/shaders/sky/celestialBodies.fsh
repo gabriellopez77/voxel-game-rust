@@ -6,6 +6,7 @@
 layout(location = 0) in vec2 TexCoords;
 layout(location = 1) in vec4 Color;
 layout(location = 2) in float Alpha;
+layout(location = 3) flat in uint TextureIdx;
 
 layout(location = 0) out vec4 FragColor;
 
@@ -19,7 +20,7 @@ void main()
     }
     else
     {
-        vec4 tex = bindlessTexture(SKY_BODIES_TEXTURE_IDX, TexCoords);
+        vec4 tex = bindlessTexture(TextureIdx, TexCoords);
 
         if (tex.a < 0.1f)
             discard;

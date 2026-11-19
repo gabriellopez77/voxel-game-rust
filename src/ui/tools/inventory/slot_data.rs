@@ -2,7 +2,19 @@ use std::fmt::Write;
 use std::rc::Rc;
 
 use crate::{
-    math::Vec2, render::{GlobalRenderer, UiRenderer}, resources::FontInfo, ui::tools::{Sprite, Text, UiElement, text::TextInfos}, world::player::{PlayerInventory, player_inventory::SlotType},
+    math::Vec2,
+    render::UiRenderer,
+    resources::FontInfo,
+    ui::tools::{
+        Sprite,
+        Text,
+        UiElement,
+        text::TextInfos
+    },
+    world::player::{
+        PlayerInventory,
+        player_inventory::SlotType
+    },
 };
 
 
@@ -84,7 +96,7 @@ impl SlotData {
 
         let (behaviors, id_state) = slot.get_as_block().unwrap();
 
-        self.icon.set_texture_from_coords(GlobalRenderer::WORLD_TEXTURE_IDX, behaviors.get_icon(id_state.state));
+        self.icon.set_texture_from_coords(&behaviors.get_icon(id_state.state));
 
         self.last_count = slot.get_count();
     }

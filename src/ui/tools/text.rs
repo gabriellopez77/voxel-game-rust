@@ -1,7 +1,7 @@
 use std::rc::Rc;
 
 use crate::{
-    math::{Color3b, Color4b, Vec2, Vec2i16},
+    math::{Color3b, Color4b, Vec2},
     render::{
         UiRenderer,
         vertices_data::TextVertices,
@@ -34,6 +34,7 @@ impl TextTypes {
     }
 }
 
+#[derive(Clone)]
 pub enum TextInfos {
     Font(Rc<FontInfo>),
     Color(Color3b),
@@ -55,7 +56,7 @@ pub struct Text {
     color_modified: bool,
     shadow: bool,
 
-    buffer: Vec<TextVertices>,
+    mesh_buffer: Vec<TextVertices>,
     font_info: Option<Rc<FontInfo>>,
 }
 
@@ -92,8 +93,40 @@ impl Text {
             color_modified: false,
             shadow: false,
 
-            buffer: Vec::new(),
+            mesh_buffer: Vec::new(),
             font_info: None,
+        }
+    }
+
+    pub fn from(text: &'static str, infos: &[TextInfos]) -> Self {
+        let mut instance = Self::new();
+
+        instance.set_infos(infos);
+        instance.set_text(text);
+
+        return instance;
+    }
+
+    pub fn get_font(&self) -> Option<Rc<FontInfo>> { self.font_info.clone() }
+
+    pub fn set_infos(&mut self, infos: &[TextInfos]) {
+        for info in infos {
+            match info {
+                TextInfos::Font(font) => self.font_info = Some(font.clone()),
+                TextInfos::Color(color) => {
+                    self.color = color.clone();
+                    self.color_modified = true;
+                },
+                TextInfos::Shadow(value) => self.shadow = *value,
+                TextInfos::Background(color) => {
+                    let mut background = Sprite::new();
+                    background.color = Color4b::from3(*color, 128);
+                    background.set_posv(self.position);
+                    background.set_sizev(self.size);
+
+                    self.background = Some(background);
+                }
+            }
         }
     }
 
@@ -123,6 +156,7 @@ impl Text {
 
     pub fn clear_text(&mut self) {
         self.text = TextTypes::None;
+        self.mesh_buffer.clear();
     }
 
     pub fn set_text_string(&mut self, func: impl Fn(&mut String) -> Result<(), std::fmt::Error>) {
@@ -148,20 +182,18 @@ impl Text {
     }
 
     pub fn draw(&mut self, renderer: &mut UiRenderer) {
-        if let Some(str) = self.text.get_str() {
-            if str.is_empty() { return }
-        } else { return }
+        if self.mesh_buffer.is_empty() { return }
 
         if self.pos_modified {
             self.pos_modified = false;
 
-            let pos = Vec2i16::new(self.position.x as i16, self.position.y as i16);
+            let pos = [self.position.x as i16, self.position.y as i16];
 
-            for i in 0..self.buffer.len() {
-                self.buffer[i].position = pos;
+            for i in 0..self.mesh_buffer.len() {
+                self.mesh_buffer[i].position = pos;
 
                 if self.shadow && i % 2 == 0 {
-                    self.buffer[i].position = pos + 1;
+                    self.mesh_buffer[i].position = [pos[0] + 1, pos[1] + 1];
                 }
             }
         }
@@ -169,8 +201,8 @@ impl Text {
         if self.color_modified {
             self.color_modified = false;
 
-            for i in 0..self.buffer.len() {
-                self.buffer[i].color = self.color;
+            for i in 0..self.mesh_buffer.len() {
+                self.mesh_buffer[i].color = self.color;
             }
         }
 
@@ -179,26 +211,25 @@ impl Text {
         }
 
         // add text data to render buffer
-        for item in &self.buffer {
+        for item in &self.mesh_buffer {
             renderer.add_text(*item);
         }
     }
 
-    fn update_mesh(&mut self) {
+    pub fn create_mesh_from(&mut self, text: &str) {
         let mut advance_x: i16 = 0;
         let mut advance_y: i16 = 8;
         let mut max_advance_x = 0;
 
-        self.buffer.clear();
+        self.mesh_buffer.clear();
         self.color_modified = false;
         self.pos_modified = false;
 
         let font_info = self.font_info.as_ref().expect("Text font not set!");
-        let pos = Vec2i16::new(self.get_pos().x as i16, self.get_pos().y as i16);
+        let pos = [self.get_pos().x as i16, self.get_pos().y as i16];
 
-        let str = if let Some(str) = self.text.get_str() { str } else { return };
 
-        for ch in str.chars() {
+        for ch in text.chars() {
             // breakline
             if ch == '\n' {
                 advance_x = 0;
@@ -213,23 +244,24 @@ impl Text {
                 position: pos,
                 size: char_info.size,
                 uv: char_info.uv,
-                advance: Vec2i16::new(advance_x, advance_y - 8),
-                color: self.color
+                advance: [advance_x, advance_y - 8],
+                color: self.color,
+                texture_idx: font_info.get_texture_idx()
             };
 
             // first, add to buffer the shadow character
             if self.shadow {
-                text_vertices.position = pos + 1;
+                text_vertices.position = [pos[0] + 1, pos[1] + 1];
                 text_vertices.color = self.color * Color3b::from1(64);
-                self.buffer.push(text_vertices);
+                self.mesh_buffer.push(text_vertices);
 
                 text_vertices.position = pos;
                 text_vertices.color = self.color;
             }
 
-            self.buffer.push(text_vertices);
+            self.mesh_buffer.push(text_vertices);
 
-            advance_x += char_info.advance.x;
+            advance_x += char_info.advance[0];
             max_advance_x = max_advance_x.max(advance_x);
         }
 
@@ -240,5 +272,17 @@ impl Text {
             background.set_posv(self.position - 1.0);
             background.set_sizev(self.size + 2.0 + self.shadow as i8 as f32);
         }
+    }
+
+    fn update_mesh(&mut self) {
+        // move because the borrow checker
+        let mut text_moved = TextTypes::None;
+        std::mem::swap(&mut self.text, &mut text_moved);
+
+        let text = if let Some(text) = text_moved.get_str() { text } else { return };
+
+        self.create_mesh_from(text);
+
+        std::mem::swap(&mut self.text, &mut text_moved);
     }
 }

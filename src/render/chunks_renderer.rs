@@ -75,6 +75,7 @@ pub struct ChunksRenderer {
 
     mesh_gen_worker: ThreadWorkerValue<ChunkMeshResult, 4>,
 
+    texture_idx: u32,
     //chunk_mesh_vertices_pool: ObjectPool<Vec<ChunkVertices>>,
     //chunk_mesh_indices_pool: ObjectPool<Vec<u32>>,
 }
@@ -91,16 +92,18 @@ impl ChunksRenderer {
 
             mesh_gen_worker: ThreadWorkerValue::new(),
 
+            texture_idx: 0,
             //chunk_mesh_vertices_pool: ObjectPool::new(),
             //chunk_mesh_indices_pool: ObjectPool::new(),
         }
     }
 
-    pub fn start(&mut self, global_renderer: &mut GlobalRenderer) {
+    pub fn start(&mut self, resources: &ResourcesManager, global_renderer: &mut GlobalRenderer) {
         let mut multi_mesh =  MultiMesh::new(size_of::<ChunkVertices>());
         multi_mesh.start(BufferFlags::VRAM | BufferFlags::RARE_UPDATE);
         multi_mesh.create_profile(BufferFlags::RAM);
 
+        self.texture_idx = resources.world_texture.get_idx();
         self.multi_mesh = Some(multi_mesh);
 
         self.materials = Some([
@@ -179,8 +182,9 @@ impl ChunksRenderer {
             let device_address = self.instance_buffer.get_device_address(global_renderer.frame_index);
             let offset = offset_idx as u32;
 
-            global_renderer.set_push_constant(0, &device_address);
-            global_renderer.set_push_constant(size_of::<u64>(), &offset);
+            global_renderer.set_push_constant(&device_address);
+            global_renderer.set_push_constant(&offset);
+            global_renderer.set_push_constant(&self.texture_idx);
             global_renderer.draw_multi_mesh(multi_mesh, &mut self.materials.as_mut().unwrap()[i].borrow_mut(), i);
 
             offset_idx += self.instances_data[i].len();

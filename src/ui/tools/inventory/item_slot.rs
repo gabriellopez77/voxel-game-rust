@@ -53,8 +53,8 @@ impl ItemSlot {
         self.slot_data.start(slot_type, slot_index as i32, text_font);
     }
 
-    pub fn update(&mut self, inventory: &mut PlayerInventory, mouse_pos: Vec2, inputs: &Inputs, ui_common: &mut UiCommon) {
-        if self.mouse_hover(mouse_pos) {
+    pub fn update(&mut self, inventory: &mut PlayerInventory, inputs: &Inputs, ui_common: &mut UiCommon) {
+        if self.mouse_hover(inputs.get_mouse_pos()) {
             ui_common.slot_hover.set(self);
 
             if inputs.mouse_pressed(inputs::MouseButton::Left) {

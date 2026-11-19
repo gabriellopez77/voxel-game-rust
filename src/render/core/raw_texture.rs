@@ -8,7 +8,7 @@ pub struct RawTexture {
     pub image_view: vk::ImageView,
     pub sampler: vk::Sampler,
 
-    pub inxeding_idx: u8,
+    pub indexing_idx: u32,
 }
 
 impl RawTexture {
@@ -20,7 +20,7 @@ impl RawTexture {
             image_view: vk::ImageView::null(),
             sampler: vk::Sampler::null(),
 
-            inxeding_idx: 0,
+            indexing_idx: 0,
         }
     }
 
@@ -32,6 +32,8 @@ impl RawTexture {
         filter: vk::Filter,
         repeat_mode: vk::SamplerAddressMode
     ) {
+        assert!(width * height * 4 <= data.len() as u32, "Invalid image dimensions!");
+
         let mut allocation_info = vk_mem::AllocationCreateInfo::default();
         allocation_info.usage = vk_mem::MemoryUsage::Auto;
         allocation_info.preferred_flags = vk::MemoryPropertyFlags::HOST_VISIBLE | vk::MemoryPropertyFlags::HOST_COHERENT;
@@ -84,6 +86,8 @@ impl RawTexture {
 
     pub fn destroy(&mut self, app: &mut VulkanApp) {
         app.destroy_image(&mut self.image, &mut self.image_allocation, &mut self.image_view, &mut self.sampler);
+
+        self.indexing_idx = 0;
     }
 
     fn create_sampler(&mut self, app: &VulkanApp, filter: vk::Filter, repeat_mode: vk::SamplerAddressMode) {

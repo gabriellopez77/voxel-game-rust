@@ -139,7 +139,6 @@ pub struct VulkanApp {
     pub physical_device: vk::PhysicalDevice,
     pub swapchain: vk::SwapchainKHR,
     pub render_pass: vk::RenderPass,
-    pub descriptor_pool: vk::DescriptorPool,
 
     pub graphics_queue: vk::Queue,
     pub present_queue: vk::Queue,
@@ -202,7 +201,6 @@ impl VulkanApp {
             physical_device: vk::PhysicalDevice::null(),
             swapchain: vk::SwapchainKHR::null(),
             render_pass: vk::RenderPass::null(),
-            descriptor_pool: vk::DescriptorPool::null(),
 
             graphics_queue: vk::Queue::null(),
             present_queue: vk::Queue::null(),
@@ -549,7 +547,6 @@ impl VulkanApp {
         self.create_command_pool();
         self.create_command_buffers();
         self.create_sync_objects();
-        self.create_descriptor_pool();
 
         self.global_staging_buffer.clone().borrow_mut().start(self);
     }
@@ -753,23 +750,24 @@ impl VulkanApp {
 
     fn create_logical_device(&mut self) {
         // features
-        let mut shader_draw_params_features = vk::PhysicalDeviceShaderDrawParametersFeatures::default()
-            .shader_draw_parameters(true);
+        let mut features13 = vk::PhysicalDeviceVulkan13Features::default();
+        features13.synchronization2 = vk::TRUE;
 
-        let mut features13 = vk::PhysicalDeviceVulkan13Features::default()
-            .synchronization2(true);
-        features13.p_next = &mut shader_draw_params_features as *mut _ as _;
-
-        let mut features12 = vk::PhysicalDeviceVulkan12Features::default()
-            .descriptor_binding_partially_bound(true)
-            .runtime_descriptor_array(true)
-            .shader_sampled_image_array_non_uniform_indexing(true)
-            .buffer_device_address(true);
+        let mut features12 = vk::PhysicalDeviceVulkan12Features::default();
         features12.p_next = &mut features13 as *mut _ as _;
+        features12.descriptor_binding_partially_bound = vk::TRUE;
+        features12.runtime_descriptor_array = vk::TRUE;
+        features12.shader_sampled_image_array_non_uniform_indexing = vk::TRUE;
+        features12.buffer_device_address = vk::TRUE;
+        features12.descriptor_binding_sampled_image_update_after_bind = vk::TRUE;
 
-        let features = vk::PhysicalDeviceFeatures::default()
-            .wide_lines(true)
-            .multi_draw_indirect(true);
+        let mut features11 = vk::PhysicalDeviceVulkan11Features::default();
+        features11.p_next = &mut features12 as *mut _ as _;
+        features11.shader_draw_parameters = vk::TRUE;
+
+        let mut features = vk::PhysicalDeviceFeatures::default();
+        features.wide_lines = vk::TRUE;
+        features.multi_draw_indirect = vk::TRUE;
 
         // get queue families indices supported by physical device
         let indices = self.find_queue_families(self.physical_device);
@@ -777,10 +775,11 @@ impl VulkanApp {
         const QUEUE_PRIORITY: [f32; 1] = [1.0];
 
         // used a HashSet because graphics, present and transfer can have the same index
-        let mut queue_families: HashSet<u32> = HashSet::with_capacity(3);
-        queue_families.insert(indices.graphics.unwrap());
-        queue_families.insert(indices.transfer.unwrap());
-        queue_families.insert(indices.present.unwrap());
+        let queue_families = HashSet::<u32>::from([
+            indices.graphics.unwrap(),
+            indices.transfer.unwrap(),
+            indices.present.unwrap()
+        ]);
 
         let mut queue_create_infos: Vec<vk::DeviceQueueCreateInfo> = Vec::with_capacity(queue_families.len());
 
@@ -797,7 +796,7 @@ impl VulkanApp {
         create_info.queue_create_info_count = queue_create_infos.len() as u32;
         create_info.pp_enabled_extension_names = vkutl::REQUIRED_DEVICE_EXTENSIONS.as_ptr();
         create_info.enabled_extension_count = vkutl::REQUIRED_DEVICE_EXTENSIONS.len() as u32;
-        create_info.p_next = &mut features12 as *mut _ as _;
+        create_info.p_next = &mut features11 as *mut _ as _;
         create_info.p_enabled_features = &features;
 
         self.ash_device = unsafe {
@@ -1070,36 +1069,6 @@ impl VulkanApp {
         }
     }
 
-    fn create_descriptor_pool(&mut self) {
-        const MAX_SETS_IN_DESCRIPTORS: u32 = 10;
-        const MAX_DESCRIPTOR_COUNT: u32 = 10;
-
-        const POOL_SIZES: [vk::DescriptorPoolSize; 3] = [
-            vk::DescriptorPoolSize {
-                ty: vk::DescriptorType::UNIFORM_BUFFER,
-                descriptor_count: vkutl::FRAMES_COUNT as u32 * MAX_DESCRIPTOR_COUNT
-            },
-            vk::DescriptorPoolSize {
-                ty: vk::DescriptorType::COMBINED_IMAGE_SAMPLER,
-                descriptor_count: vkutl::FRAMES_COUNT as u32 * MAX_DESCRIPTOR_COUNT
-            },
-            vk::DescriptorPoolSize {
-                ty: vk::DescriptorType::STORAGE_BUFFER,
-                descriptor_count: vkutl::FRAMES_COUNT as u32 * MAX_DESCRIPTOR_COUNT
-            },
-        ];
-
-        let pool_info = vk::DescriptorPoolCreateInfo::default()
-            .pool_sizes(&POOL_SIZES)
-            .max_sets(MAX_SETS_IN_DESCRIPTORS);
-        //.flags(vk::DescriptorPoolCreateFlags::UPDATE_AFTER_BIND);
-
-
-        self.descriptor_pool = unsafe {
-            self.ash_device.create_descriptor_pool(&pool_info, None).expect("Failed to create descriptor pool!")
-        }
-    }
-
     pub fn begin_frame(&mut self, glfw_window: &glfw::PWindow) {
         // recreate swapchain
         if self.resized {
@@ -1177,7 +1146,7 @@ impl VulkanApp {
     pub fn render_pass_begin(&mut self) {
         let graphics_cmd = self.get_graphics_cmd();
 
-        for buffer in &mut self.graphics_pipeline_barrier {
+        for buffer in &self.graphics_pipeline_barrier {
             let acquire_barrier = vk::BufferMemoryBarrier::default()
                 .dst_access_mask(vk::AccessFlags::VERTEX_ATTRIBUTE_READ)
                 .src_queue_family_index(self.transfer_queue_index)

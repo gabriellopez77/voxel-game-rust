@@ -164,8 +164,8 @@ impl Sky {
             let mut sun_azimuty_matrix = Matrix4::IDENTITY;
             sun_azimuty_matrix.rotate_z(self.sun_azimuty_rotate_gradient.get_value());
 
-            renderer.set_push_constant(0, &sun_azimuty_matrix);
-            renderer.set_push_constant(Matrix4::SIZEOF, &self.sun_azimuty_transparency);
+            renderer.set_push_constant(&sun_azimuty_matrix);
+            renderer.set_push_constant(&self.sun_azimuty_transparency);
             renderer.draw(&dome_mesh, &mut self.sun_azimuty_material.as_mut().unwrap().borrow_mut());
         }
 

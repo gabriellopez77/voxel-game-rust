@@ -1,14 +1,13 @@
 use std::{cell::RefCell, rc::Rc};
 
 use crate::{
-    math::Matrix4,
-    render::{
+    math::Matrix4, render::{
         GlobalRenderer, Material, Mesh,
         core::raw_buffer::{BufferFlags, BufferResizeMode},
         vertices_data::{
             CUBE_INDICES, ENTITIES_CUBES_VERTICES, EntitiesCubesVertices
         }
-    }
+    }, resources::ResourcesManager
 };
 
 pub struct EntitiesRenderer {
@@ -32,14 +31,17 @@ impl EntitiesRenderer {
         }
     }
 
-    pub fn start(&mut self, global_renderer: &GlobalRenderer) {
+    pub fn start(&mut self, resources: &ResourcesManager, global_renderer: &GlobalRenderer) {
         let (mut mesh, material) = global_renderer.create_mesh_and_get_material("entities");
-
         mesh.set(&ENTITIES_CUBES_VERTICES, &CUBE_INDICES, BufferFlags::VRAM | BufferFlags::ONCE);
         mesh.create_instance_buffer(size_of::<EntitiesCubesVertices>() * 64, None, BufferFlags::VRAM);
 
-        self.item_model_material = Some(global_renderer.get_material("itemDrop"));
         self.renderer = Some((mesh, material));
+
+        let item_model_material = global_renderer.get_material("itemDrop");
+        item_model_material.borrow_mut().texture_idx = resources.world_texture.get_idx();
+
+        self.item_model_material = Some(item_model_material);
     }
 
     pub fn draw(&mut self, global_renderer: &mut GlobalRenderer) {
@@ -56,8 +58,9 @@ impl EntitiesRenderer {
         for (matrix, light_level, mesh) in &self.item_model_draw_list {
             let light_level = *light_level as u32;
 
-            global_renderer.set_push_constant(0, matrix);
-            global_renderer.set_push_constant(Matrix4::SIZEOF, &light_level);
+            global_renderer.set_push_constant(matrix);
+            global_renderer.set_push_constant(&light_level);
+            global_renderer.set_push_constant(&item_model_material.texture_idx);
             global_renderer.draw(&mesh.borrow(), &mut item_model_material);
         }
 

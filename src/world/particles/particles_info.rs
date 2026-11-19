@@ -1,8 +1,5 @@
 use crate::{
-    game::Game,
-    math::{self, InterporlatedTransform, Vec3},
-    resources::TexCoords,
-    world::Chunk,
+    game::Game, math::{self, InterporlatedTransform, Vec3}, resources::TexCoords, world::Chunk,
 };
 
 
@@ -10,11 +7,10 @@ pub trait ParticlesBehavior {
     fn tick(&self, particle: &mut ParticlesInfo, chunk: Option<&Chunk>);
 }
 
-#[derive(Default)]
 pub struct ParticlesInfo {
     pub transform: InterporlatedTransform,
     pub velocity: Vec3,
-    pub uv: TexCoords,
+    pub coords: TexCoords,
     pub light_levels: u8,
     pub life: u32,
 }
@@ -22,6 +18,16 @@ pub struct ParticlesInfo {
 impl ParticlesInfo {
     pub const FRICTION: f32 = 6.0;
     pub const GRAVITY: f32 = 15.0;
+
+    pub fn new() -> Self {
+        Self {
+            transform: InterporlatedTransform::new(),
+            velocity: Vec3::ZERO,
+            coords: TexCoords::DEFAULT,
+            light_levels: 0,
+            life: 0,
+        }
+    }
 
     pub fn update_velocity_x(&mut self, friction: f32) {
         self.velocity.x -= self.velocity.x * (friction * Game::FIXED_DT);

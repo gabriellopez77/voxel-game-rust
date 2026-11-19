@@ -142,9 +142,9 @@ impl ParticlesManager {
                 position: transform.position,
                 scale: Vec3::new(0.0, transform.scale.y, transform.scale.x),
                 rotation: rot,
-                uv: particle.uv,
+                uv: particle.coords.to_uv(),
                 light_levels: particle.light_levels,
-                texture_idx: GlobalRenderer::WORLD_TEXTURE_IDX,
+                texture_idx: particle.coords.get_idx(),
             })
         }
 

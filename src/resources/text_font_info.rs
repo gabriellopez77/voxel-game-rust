@@ -1,12 +1,12 @@
 use std::collections::HashMap;
 use serde::Deserialize;
-use crate::math::{Vec2i16, Vec2u8};
+use crate::math::Vec4;
 use crate::render::Texture;
-use crate::resources::TexCoords;
 
 
 pub struct FontInfo {
     characters_info: HashMap<char, CharacterInfo>,
+    texture_idx: u32,
 
     unknown_character_info: CharacterInfo,
 }
@@ -21,17 +21,16 @@ impl FontInfo {
         let json_info: JsonFontInfo = serde_json::from_str(&file_content).unwrap();
 
 
-        let atlas_size = fonts_atlas.get_size();
-        let font_tex_coords = fonts_atlas.get_coords(font_name).denormalized(atlas_size);
+        let font_tex_coords = fonts_atlas.get_coords(font_name).denormalized();
 
 
         let unknown_char_coords = fonts_atlas.get_coords("error_404");
-        let unknown_char_size = unknown_char_coords.denormalized(atlas_size).get_size();
+        let unknown_char_size = unknown_char_coords.denormalized().get_size();
 
         let unknown_char_info = CharacterInfo {
-            uv: unknown_char_coords,
-            advance: Vec2i16::from1(8),
-            size: Vec2u8::new(unknown_char_size.x as u8, unknown_char_size.y as u8)
+            uv: unknown_char_coords.to_uv(),
+            advance: [8, 8],
+            size: [unknown_char_size.x as u8, unknown_char_size.y as u8]
         };
 
 
@@ -41,24 +40,21 @@ impl FontInfo {
             // no supports no ascii characters
             if !ch.is_ascii() { continue }
 
-            let advance = match info.advance {
-                Some(advance) => Vec2i16::new(advance[0], advance[1]),
-                None => Vec2i16::new(json_info.default_info.advance[0], json_info.default_info.advance[1]),
-            };
+            let advance = info.advance.unwrap_or(json_info.default_info.advance);
 
-            let uv = font_tex_coords.get_sub_tex(
+            let sub_tex_coords = font_tex_coords.get_sub_coords(
                 info.uv[0] as f32,
                 info.uv[1] as f32,
                 info.uv[2] as f32,
                 info.uv[3] as f32
             );
-            let ch_size = uv.get_size();
 
+            let ch_size = sub_tex_coords.get_size();
 
             let ch_info = CharacterInfo {
-                uv: uv.normalized(atlas_size),
+                uv: sub_tex_coords.normalized().to_uv(),
                 advance,
-                size: Vec2u8::new(ch_size.x as u8, ch_size.y as u8)
+                size: [ch_size.x as u8, ch_size.y as u8]
             };
 
             if ch.is_ascii_digit() {
@@ -81,19 +77,25 @@ impl FontInfo {
         }
 
 
-        return FontInfo { characters_info: chars_info, unknown_character_info: unknown_char_info };
+        return FontInfo {
+            characters_info: chars_info,
+            texture_idx: fonts_atlas.get_idx(),
+            unknown_character_info: unknown_char_info
+        };
     }
 
     pub fn get_info(&self, ch: char) -> &CharacterInfo {
         self.characters_info.get(&ch).unwrap_or(&self.unknown_character_info)
     }
+
+    pub fn get_texture_idx(&self) -> u32 { self.texture_idx }
 }
 
 #[derive(Copy, Clone)]
 pub struct CharacterInfo {
-    pub uv: TexCoords,
-    pub size: Vec2u8,
-    pub advance: Vec2i16,
+    pub uv: Vec4,
+    pub size: [u8; 2],
+    pub advance: [i16; 2],
 }
 
 

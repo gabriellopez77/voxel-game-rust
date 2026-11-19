@@ -1,7 +1,8 @@
 use crate::game::GameEvents;
+use crate::inputs::MouseButton;
 use crate::render::UiRenderer;
 use crate::ui::tools::text::TextInfos;
-use crate::ui::tools::{Button, UiElement};
+use crate::ui::tools::{Button, Text, UiElement};
 use crate::ui::{ScreenBase, ScreenResizeArgs, ScreenStartArgs, ScreenUpdateArgs};
 
 
@@ -13,12 +14,13 @@ impl ScreenBase for PauseScreen {
     fn start(&mut self, args: &ScreenStartArgs) {
         self.quit_button.set_style(args.resources.ui_buttons_styles.get("red_button"));
         self.quit_button.set_size(145.0, 25.0);
-        self.quit_button.text.set_info(TextInfos::Font(args.resources.get_font("default")));
-        self.quit_button.text.set_text("Leave the World");
+        self.quit_button.set_text(Text::from("Leave the World", &[
+            TextInfos::Font(args.resources.get_font("default"))
+        ]));
     }
 
     fn update(&mut self, args: &mut ScreenUpdateArgs) {
-        if self.quit_button.update(args.mouse_pos, args.inputs) {
+        if self.quit_button.update(args.inputs, MouseButton::Left) {
             args.game.add_event(GameEvents::LeaveToWorld);
         }
     }

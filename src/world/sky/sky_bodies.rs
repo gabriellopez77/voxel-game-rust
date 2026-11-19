@@ -1,8 +1,6 @@
-use std::ops::Rem;
 use std::{cell::RefCell, f32};
 use std::rc::Rc;
 
-use rand::RngExt;
 use crate::{
     math::{self, Matrix4, Vec3, Vec4, KeyFrame},
     render::{
@@ -12,8 +10,7 @@ use crate::{
         vertices_data::{SPRITES_INDICES, CENTER_SPRITES_VERTICES, SkyBodiesVertices},
         core::raw_buffer::{BufferFlags},
     },
-    world::sky::Sky,
-    resources::{TexCoords, ResourcesManager},
+    resources::ResourcesManager,
 };
 
 
@@ -59,21 +56,19 @@ impl SkyBodies {
         let mut stars_buffer: [SkyBodiesVertices; Self::STARS_COUNT] = [
             SkyBodiesVertices {
                 matrix: Matrix4::ZERO,
-                uv: TexCoords::ZERO,
+                uv: Vec4::ZERO,
                 color: Vec4::ZERO
             };
             Self::STARS_COUNT
         ];
 
-        let mut rand =  rand::rng();
-
 
         // configure stars
         for i in 0..Self::STARS_COUNT {
             let dir = Vec3::new(
-               rand.random_range(-Self::STARS_MAX_DEGREES..=Self::STARS_MAX_DEGREES),
-               rand.random_range(-Self::STARS_MAX_DEGREES..=Self::STARS_MAX_DEGREES),
-               rand.random_range(-Self::STARS_MAX_DEGREES..=Self::STARS_MAX_DEGREES),
+               math::rand_range_f32(-Self::STARS_MAX_DEGREES, Self::STARS_MAX_DEGREES),
+               math::rand_range_f32(-Self::STARS_MAX_DEGREES, Self::STARS_MAX_DEGREES),
+               math::rand_range_f32(-Self::STARS_MAX_DEGREES, Self::STARS_MAX_DEGREES),
             );
 
             let mut matrix = Matrix4::IDENTITY;
@@ -83,8 +78,8 @@ impl SkyBodies {
 
             stars_buffer[i] = SkyBodiesVertices {
                 matrix,
-                uv: TexCoords::ZERO,
-                color: Vec4::from3(stars_color[rand.random_range(0..stars_color.len())], 1.0),
+                uv: Vec4::ZERO,
+                color: Vec4::from3(stars_color[fastrand::usize(0..stars_color.len())], 1.0),
             };
         }
 
@@ -104,13 +99,13 @@ impl SkyBodies {
         let sun_moon_buffer = [
             SkyBodiesVertices {
                 matrix: sun_matrix,
-                uv: texture.get_coords("sun"),
+                uv: texture.get_coords("sun").to_uv(),
                 color: Vec4::ZERO,
             },
 
             SkyBodiesVertices {
                 matrix: moon_matrix,
-                uv: texture.get_coords("moon"),
+                uv: texture.get_coords("moon").to_uv(),
                 color: Vec4::ZERO,
             }
         ];
@@ -121,6 +116,7 @@ impl SkyBodies {
         self.stars_renderer = Some((stars_mesh, stars_material));
 
         let (mut sun_moon_mesh, sun_moon_material) = global_renderer.create_mesh_and_get_material("sky/celestialBodies");
+        sun_moon_material.borrow_mut().texture_idx = resources.sky_bodies_texture.get_idx();
         sun_moon_mesh.set(&CENTER_SPRITES_VERTICES, &SPRITES_INDICES, BufferFlags::VRAM | BufferFlags::ONCE);
         sun_moon_mesh.create_instance_buffer_from_arr(&sun_moon_buffer, BufferFlags::VRAM | BufferFlags::ONCE);
         self.sun_moon_renderer = Some((sun_moon_mesh, sun_moon_material));
@@ -158,16 +154,18 @@ impl SkyBodies {
         let stars_transparency = self.stars_transparency_gradient.get_value();
 
         if stars_transparency > 0.0 {
-            renderer.set_push_constant(0, &self.matrix);
-            renderer.set_push_constant(Matrix4::SIZEOF, &stars_transparency);
-
             let (mesh, material) = self.stars_renderer.as_mut().unwrap();
+
+            renderer.set_push_constant(&self.matrix);
+            renderer.set_push_constant(&stars_transparency);
             renderer.draw_instanced(&mesh, &mut material.borrow_mut(), Self::STARS_COUNT);
         }
 
-        renderer.set_push_constant(0, &self.matrix);
-
         let (mesh, material) = self.sun_moon_renderer.as_mut().unwrap();
+
+        renderer.set_push_constant(&self.matrix);
+        renderer.set_push_constant(&stars_transparency);
+        renderer.set_push_constant(&material.borrow().texture_idx);
         renderer.draw_instanced(&mesh, &mut material.borrow_mut(), 2);
     }
 }

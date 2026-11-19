@@ -1,7 +1,5 @@
 ﻿use fastnoise_lite::{FastNoiseLite, NoiseType};
 
-use rand::RngExt;
-use rand::rngs::ThreadRng;
 use crate::math::Vec3i;
 use crate::world::world_gen::biomes::*;
 use crate::world::Chunk;
@@ -22,7 +20,6 @@ pub enum Biomes {
 pub struct WorldGen {
     elevation_noise: FastNoiseLite,
     moisture_noise: FastNoiseLite,
-    rand: ThreadRng,
 
     plains_biome: PlainsBiome,
     desert_biome: DesertBiome,
@@ -31,8 +28,6 @@ pub struct WorldGen {
     beach_biome: BeachBiome,
     snow_mountains_biome: SnowMountainsBiome,
 }
-
-unsafe impl Send for WorldGen {}
 
 impl WorldGen {
     pub fn new() -> Self {
@@ -53,7 +48,6 @@ impl WorldGen {
         Self {
             elevation_noise,
             moisture_noise,
-            rand: rand::rng(),
 
             plains_biome: PlainsBiome::new(),
             desert_biome: DesertBiome::new(),
@@ -221,6 +215,6 @@ impl WorldGen {
     }
 
     fn chance(&mut self, min: i32, max: i32) -> i32 {
-        self.rand.random_range(min..=max)
+        fastrand::i32(min..=max)
     }
 }

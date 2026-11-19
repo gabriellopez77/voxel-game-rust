@@ -64,8 +64,8 @@ impl World {
         self.day_cycle.start();
         self.particles_manager.start(global_renderer);
 
-        self.chunks_renderer.start(global_renderer);
-        self.entities_manager.start(global_renderer);
+        self.chunks_renderer.start(resources, global_renderer);
+        self.entities_manager.start(resources, global_renderer);
     }
 
     pub fn tick(&mut self, args: &mut WorldTickArgs) {

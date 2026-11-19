@@ -11,13 +11,13 @@ pub struct Vec2 {
 impl Vec2 {
     pub const ZERO: Vec2 = Vec2 { x: 0.0, y: 0.0 };
 
-    pub fn new(x: f32, y: f32) -> Self { Self { x, y, } }
-    pub fn from1(value: f32) -> Self { Self { x: value, y: value } }
+    pub const fn new(x: f32, y: f32) -> Self { Self { x, y, } }
+    pub const fn from1(value: f32) -> Self { Self { x: value, y: value } }
 
-    pub fn length(&self) -> f32 { ((self.x * self.x) + (self.y * self.y)).sqrt() }
+    pub fn length(self) -> f32 { ((self.x * self.x) + (self.y * self.y)).sqrt() }
 
-    pub fn dot(&self, other: Self) -> f32 {
-        let temp = *self * other;
+    pub fn dot(self, other: Self) -> f32 {
+        let temp = self * other;
 
         temp.x + temp.y
     }

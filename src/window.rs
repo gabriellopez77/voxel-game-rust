@@ -38,6 +38,7 @@ impl Window {
         window.set_framebuffer_size_polling(true);
         window.set_cursor_pos_polling(true);
         window.set_scroll_polling(true);
+        window.set_char_polling(true);
 
         if std::env::consts::OS == "windows" {
             Self::set_windows_attributes(window.get_win32_window());

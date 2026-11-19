@@ -7,6 +7,7 @@
 layout(push_constant) uniform PC {
     ChunksInstanceBDA bda;
     uint offsetIdx;
+    uint textureIdx;
 } ps;
 
 layout(location = 0) in vec3 Normal;
@@ -21,7 +22,7 @@ layout(location = 0) out vec4 FragColor;
 
 void main()
 {
-    vec4 tex = bindlessTexture(WORLD_TEXTURE_IDX, TexCoords);
+    vec4 tex = bindlessTexture(ps.textureIdx, TexCoords);
 
     if (tex.a < 0.1)
         discard;

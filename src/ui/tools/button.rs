@@ -1,20 +1,25 @@
 use crate::{
-    inputs::{self, InputActions, Inputs},
+    inputs::{InputActions, Inputs, MouseButton},
     math::Vec2,
     render::UiRenderer,
     ui::{
         buttons_styles::ButtonStyleInfo,
-        tools::{Slice, Text, UiElement}
+        tools::{Slice, Sprite, Text, UiElement}
     }
 };
 
+enum SpriteOrText {
+    Text(Text),
+    Sprite(Sprite),
+    None,
+}
 
 pub struct Button {
     pos: Vec2,
     size: Vec2,
 
     background: Slice,
-    pub text: Text,
+    content: SpriteOrText,
 
     locked: bool,
     pressed: bool,
@@ -30,14 +35,24 @@ impl UiElement for Button {
         self.pos = Vec2::new(x, y);
 
         self.background.set_pos(x, y);
-        self.text.set_center(&self.background);
+
+        match &mut self.content {
+            SpriteOrText::Text(text) => text.set_center(&self.background),
+            SpriteOrText::Sprite(sprite) => sprite.set_center(&self.background),
+            _ => {}
+        }
     }
 
     fn set_size(&mut self, x: f32, y: f32) {
         self.size = Vec2::new(x, y);
 
         self.background.set_size(x, y);
-        self.text.set_center(&self.background);
+
+        match &mut self.content {
+            SpriteOrText::Text(text) => text.set_center(&self.background),
+            SpriteOrText::Sprite(sprite) => sprite.set_center(&self.background),
+            _ => {}
+        }
     }
 }
 
@@ -48,7 +63,7 @@ impl Button {
             size: Vec2::ZERO,
 
             background: Slice::new(),
-            text: Text::new(),
+            content: SpriteOrText::None,
 
             locked: false,
             pressed: false,
@@ -61,26 +76,34 @@ impl Button {
         self.style = Some(style);
     }
 
-    pub fn update(&mut self, mouse_pos: Vec2, inputs: &Inputs) -> bool {
+    pub fn set_text(&mut self, text: Text) {
+        self.content = SpriteOrText::Text(text);
+    }
+
+    pub fn set_sprite(&mut self, sprite: Sprite) {
+        self.content = SpriteOrText::Sprite(sprite)
+    }
+
+    pub fn update(&mut self, inputs: &Inputs, button: MouseButton) -> bool {
         self.pressed = false;
         if self.locked { return false }
 
-        let hover = self.mouse_hover(mouse_pos);
-        let action = inputs.get_mouse_action(inputs::MouseButton::Left);
+        let hover = self.mouse_hover(inputs.get_mouse_pos());
+        let action = inputs.get_mouse_action(button);
 
         let style = self.style.as_ref().unwrap();
 
         if hover {
             if action == InputActions::Repeat {
                 self.pressed = true;
-                self.background.set_texture_from_coords(style.pressed_tex, style.pressed_corner, style.pressed_corner_norm);
+                self.background.set_texture_from_coords(&style.pressed_tex, style.pressed_corner);
             }
             else {
-                self.background.set_texture_from_coords(style.hover_tex, style.hover_corner, style.hover_corner_norm);
+                self.background.set_texture_from_coords(&style.hover_tex, style.hover_corner);
             }
         }
         else {
-            self.background.set_texture_from_coords(style.default_tex, style.default_corner, style.default_corner_norm);
+            self.background.set_texture_from_coords(&style.default_tex, style.default_corner);
         }
 
         return hover && action == InputActions::Release;
@@ -89,14 +112,29 @@ impl Button {
     pub fn draw(&mut self, renderer: &mut UiRenderer) {
         self.background.draw(renderer);
 
-        let temp_pos = self.text.get_pos();
+        match &mut self.content {
+            SpriteOrText::Sprite(sprite) => {
+                let temp_pos = sprite.get_pos();
 
-        if self.pressed {
-            self.text.set_posv(temp_pos + Vec2::new(0.0, 2.0));
+                if self.pressed {
+                    sprite.set_posv(temp_pos + Vec2::new(0.0, 2.0));
+                }
+
+                sprite.draw(renderer);
+                sprite.set_posv(temp_pos);
+            }
+            SpriteOrText::Text(text) => {
+                let temp_pos = text.get_pos();
+
+                if self.pressed {
+                    text.set_posv(temp_pos + Vec2::new(0.0, 2.0));
+                }
+
+                text.draw(renderer);
+                text.set_posv(temp_pos);
+            }
+            _ => {}
         }
-
-        self.text.draw(renderer);
-        self.text.set_posv(temp_pos);
     }
 
     //pub fn lock(&mut self) {

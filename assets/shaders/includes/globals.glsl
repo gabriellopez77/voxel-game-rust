@@ -1,7 +1,7 @@
 #extension GL_EXT_buffer_reference : require
 
 
-layout(std140, set = 0, binding = 1) readonly uniform GlobalUbo {
+layout(std140, set = 0, binding = 0) readonly uniform GlobalUbo {
     // ui
     mat4 uiProj;
     float pixelScale;

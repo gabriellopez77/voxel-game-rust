@@ -14,6 +14,14 @@ impl Color3b {
     pub const BLACK: Self = Self { r: 0, g: 0, b: 0 };
     pub const WHITE: Self = Self { r: 255, g: 255, b: 255 };
 
+    pub fn rand() -> Self {
+        Self::new(
+            fastrand::u8(0..=255),
+            fastrand::u8(0..=255),
+            fastrand::u8(0..=255)
+        )
+    }
+
     pub const fn new(r: u8, g: u8, b: u8) -> Self { Self { r, g, b } }
     pub const fn from1(value: u8) -> Self { Self { r: value, g: value, b: value } }
 
@@ -41,10 +49,9 @@ impl Color3b {
         return Color3b::new(r as u8, g as u8, b as u8);
     }
 
-    pub fn normalized(&self) -> Vec3 {
+    pub fn normalized(self) -> Vec3 {
         Vec3::new(self.r as f32, self.g as f32, self.b as f32) / 255.0
     }
-
 }
 
 

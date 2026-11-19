@@ -26,6 +26,8 @@ pub trait BlockBehaviors {
 
     fn get_model(&self, state: u8) -> &ItemBlockModel { self.get_properties().get_model() }
 
+    fn get_default_model(&self) -> &ItemBlockModel { self.get_properties().get_model() }
+
     fn get_id_state(&self) -> BlockIdState { BlockIdState::new(self.get_properties().id, self.get_default_state()) }
 
     /// get item icon used by this block

@@ -96,10 +96,10 @@ impl Player {
         //self.head.up_tex_coords = resources.world_texture.get_coords("grass_block_top");
         //self.head.down_tex_coords = resources.world_texture.get_coords("cobblestone");
         //self.head.south_tex_coords = resources.world_texture.get_coords("oak_log_side");
-        self.head.north_tex_coords = resources.world_texture.get_coords("ice_block");
+        self.head.north_tex_coords = resources.world_texture.get_coords("ice_block").to_uv();
         //self.head.west_tex_coords = resources.world_texture.get_coords("dirt");
         //self.head.east_tex_coords = resources.world_texture.get_coords("dirt");
-        self.head.texture_idx = GlobalRenderer::WORLD_TEXTURE_IDX as u32;
+        self.head.texture_idx = resources.world_texture.get_idx();
 
         {
             let mut matrix = Matrix4::IDENTITY;
@@ -107,7 +107,7 @@ impl Player {
             matrix.scalev(Vec3::new(4.0, 12.0, 4.0) / 16.0);
 
             self.left_leg.local_matrix = matrix;
-            self.left_leg.texture_idx = GlobalRenderer::WORLD_TEXTURE_IDX as u32;
+            self.left_leg.texture_idx = resources.world_texture.get_idx();
         }
 
         {
@@ -116,7 +116,7 @@ impl Player {
             matrix.scalev(Vec3::new(4.0, 12.0, 4.0) / 16.0);
 
             self.right_leg.local_matrix = matrix;
-            self.right_leg.texture_idx = GlobalRenderer::WORLD_TEXTURE_IDX as u32;
+            self.right_leg.texture_idx = resources.world_texture.get_idx();
         }
 
         {
@@ -125,7 +125,7 @@ impl Player {
             matrix.scalev(Vec3::new(8.0, 12.0, 4.0) / 16.0);
 
             self.body.local_matrix = matrix;
-            self.body.texture_idx = GlobalRenderer::WORLD_TEXTURE_IDX as u32;
+            self.body.texture_idx = resources.world_texture.get_idx();
         }
 
         {
@@ -134,7 +134,7 @@ impl Player {
             matrix.scalev(Vec3::new(4.0, 12.0, 4.0) / 16.0);
 
             self.left_arm.local_matrix = matrix;
-            self.left_arm.texture_idx = GlobalRenderer::WORLD_TEXTURE_IDX as u32;
+            self.left_arm.texture_idx = resources.world_texture.get_idx();
         }
 
         {
@@ -143,7 +143,7 @@ impl Player {
             matrix.scalev(Vec3::new(4.0, 12.0, 4.0) / 16.0);
 
             self.right_arm.local_matrix = matrix;
-            self.right_arm.texture_idx = GlobalRenderer::WORLD_TEXTURE_IDX as u32;
+            self.right_arm.texture_idx = resources.world_texture.get_idx();
         }
 
         {
@@ -152,7 +152,7 @@ impl Player {
             matrix.scalev(Vec3::new(8.0, 8.0, 8.0) / 16.0);
 
             self.head.local_matrix = matrix;
-            self.head.texture_idx = GlobalRenderer::WORLD_TEXTURE_IDX as u32;
+            self.head.texture_idx = resources.world_texture.get_idx();
         }
     }
 

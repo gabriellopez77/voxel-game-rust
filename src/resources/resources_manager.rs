@@ -9,12 +9,9 @@
 use image::DynamicImage;
 
 use crate::{
-    math::Vec3,
-    render::{
-        Texture,
-    },
-    ui::ButtonsStyles,
-    resources::{FontInfo, ModelsManager},
+    math::Vec3, render::{
+        GlobalRenderer, Texture,
+    }, resources::{FontInfo, ModelsManager}, ui::ButtonsStyles,
 };
 
 
@@ -56,23 +53,23 @@ impl ResourcesManager {
         }
     }
 
-    pub fn start(&mut self) {
+    pub fn start(&mut self, global_renderer: &mut GlobalRenderer) {
         // read atlas and textures
         let mut images = Vec::<PathBuf>::new();
 
 
         let _ = Self::get_files_in_directory(&mut images, &format!("{}/blocks", self.textures_path), "png");
         let _ = Self::get_files_in_directory(&mut images, &format!("{}/items", self.textures_path), "png");
-        self.world_texture = Texture::from_atlas(&images, 256, 256);
+        self.world_texture = Texture::from_atlas(global_renderer, &images, 256, 256);
 
         images.clear();
         let _ = Self::get_files_in_directory(&mut images, &format!("{}/ui", self.textures_path), "png");
         let _ = Self::get_files_in_directory(&mut images, &format!("{}/ui/buttons", self.textures_path), "png");
-        self.ui_sprites_texture = Texture::from_atlas(&images, 256, 256);
+        self.ui_sprites_texture = Texture::from_atlas(global_renderer, &images, 256, 256);
 
         images.clear();
         let _ = Self::get_files_in_directory(&mut images, &format!("{}/fonts", self.textures_path), "png");
-        self.ui_fonts_texture = Texture::from_atlas(&images, 256, 256);
+        self.ui_fonts_texture = Texture::from_atlas(global_renderer, &images, 256, 256);
 
 
         let misc_images = [
@@ -81,7 +78,7 @@ impl ResourcesManager {
             PathBuf::from_str(&format!(r"{}\error_404.png", self.textures_path)).unwrap(),
         ];
 
-        self.sky_bodies_texture = Texture::from_atlas(&misc_images, 96, 96);
+        self.sky_bodies_texture = Texture::from_atlas(global_renderer, &misc_images, 96, 96);
 
         // load fonts
         {

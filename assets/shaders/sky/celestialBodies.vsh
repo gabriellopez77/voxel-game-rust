@@ -12,12 +12,14 @@ layout(location = 7) in vec4 aColor;
 layout(push_constant) uniform PushConstants {
     mat4 model;
     float alpha;
+    uint textureIdx;
 } push;
 
 
 layout(location = 0) out vec2 TexCoords;
 layout(location = 1) out vec4 Color;
 layout(location = 2) out float Alpha;
+layout(location = 3) out uint TextureIdx;
 
 void main()
 {
@@ -26,4 +28,5 @@ void main()
     TexCoords = mix(aTexCoordsInstance.xy, aTexCoordsInstance.zw, aTexCoords);
     Color = aColor;
     Alpha = push.alpha;
+    TextureIdx = push.textureIdx;
 }

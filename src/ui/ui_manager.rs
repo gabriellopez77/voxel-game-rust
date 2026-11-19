@@ -12,7 +12,6 @@ use crate::{
         screens::*,
         ScreenResizeArgs,
         ScreenStartArgs,
-        ScreenBase,
         ScreenUpdateArgs,
     },
 };
@@ -25,6 +24,7 @@ pub enum ScreensId {
     PauseScreen,
     LoadingScreen,
     InventoryScreen,
+    UiMakerScreen,
 
     ScreensCount,
 }
@@ -41,7 +41,8 @@ pub struct UiManager {
     debug_screen: DebugScreen,
     screens: [ScreenInfo; ScreensId::ScreensCount as usize],
 
-    screens_background: Sprite,
+    in_world_background: Sprite,
+    out_world_background: Sprite,
     background_visible: bool,
     in_world: bool,
     first_change: bool,
@@ -64,14 +65,16 @@ impl UiManager {
             ui_common: UiCommon::new(),
             debug_screen: DebugScreen::new(),
             screens: [
-                Self::add(ScreensId::StartScreen, StartScreen::new()),
-                Self::add(ScreensId::HudScreen, HudScreen::new()),
-                Self::add(ScreensId::PauseScreen, PauseScreen::new()),
-                Self::add(ScreensId::LoadingScreen, LoadingScreen::new()),
-                Self::add(ScreensId::InventoryScreen, InventoryScreen::new()),
+                ScreenInfo::new(ScreensId::StartScreen, Box::new(StartScreen::new())),
+                ScreenInfo::new(ScreensId::HudScreen, Box::new(HudScreen::new())),
+                ScreenInfo::new(ScreensId::PauseScreen, Box::new(PauseScreen::new())),
+                ScreenInfo::new(ScreensId::LoadingScreen, Box::new(LoadingScreen::new())),
+                ScreenInfo::new(ScreensId::InventoryScreen, Box::new(InventoryScreen::new())),
+                ScreenInfo::new(ScreensId::UiMakerScreen, Box::new(UiMakerScreen::new())),
             ],
 
-            screens_background: Sprite::new(),
+            in_world_background: Sprite::new(),
+            out_world_background: Sprite::new(),
             background_visible: false,
             in_world: false,
             first_change: true,
@@ -82,8 +85,12 @@ impl UiManager {
         }
     }
 
+    pub fn current_screen_is(&self, other: ScreensId) -> bool {self.current_screen_id == other }
+    pub fn get_current_screen(&self) -> ScreensId { self.current_screen_id }
+
     pub fn start(&mut self, game: &mut Game) {
-        self.screens_background.color = Color4b::new(0, 0, 0, 128);
+        self.in_world_background.color = Color4b::new(0, 0, 0, 128);
+        self.out_world_background.color = Color4b::new(0, 94, 97, 255);
 
         self.ui_renderer.start(&mut game.global_renderer);
 
@@ -108,7 +115,8 @@ impl UiManager {
 
         self.projection = Matrix4::orthographic(0.0, width, height, 0.0);
 
-        self.screens_background.set_sizev(self.screen_size + 1.0);
+        self.in_world_background.set_sizev(self.screen_size + 1.0);
+        self.out_world_background.set_sizev(self.screen_size + 1.0);
 
         let args = ScreenResizeArgs {
             screen_size: self.screen_size,
@@ -128,8 +136,6 @@ impl UiManager {
             screen_size: self.screen_size,
             screen_center: self.screen_size / 2.0,
 
-            mouse_pos: inputs.get_mouse_pos() / self.pixel_scale,
-
             game,
             inputs,
             ui_common: &mut self.ui_common,
@@ -142,8 +148,7 @@ impl UiManager {
             screen_size: self.screen_size,
             screen_center: self.screen_size / 2.0,
 
-            mouse_pos: inputs.get_mouse_pos() / self.pixel_scale,
-
+            inputs,
             game,
         };
         self.ui_common.update(&mut ui_common_args);
@@ -155,8 +160,6 @@ impl UiManager {
                 screen_size: self.screen_size,
                 screen_center: self.screen_size / 2.0,
 
-                mouse_pos: inputs.get_mouse_pos() / self.pixel_scale,
-
                 game,
                 inputs,
                 ui_common: &mut self.ui_common,
@@ -167,7 +170,11 @@ impl UiManager {
 
     pub fn draw(&mut self, global_renderer: &mut GlobalRenderer) {
         if self.background_visible {
-            self.screens_background.draw(&mut self.ui_renderer);
+            self.in_world_background.draw(&mut self.ui_renderer);
+        }
+
+        if !self.in_world {
+            self.out_world_background.draw(&mut self.ui_renderer);
         }
 
         self.screens[self.current_screen_id as usize].screen.draw(&mut self.ui_renderer);
@@ -239,14 +246,6 @@ impl UiManager {
         self.debug_screen_visible = !self.debug_screen_visible;
     }
 
-    pub fn current_screen_is(&self, other: ScreensId) -> bool {
-        self.current_screen_id == other
-    }
-
-    pub fn get_current_screen(&self) -> ScreensId {
-        self.current_screen_id
-    }
-
     fn change_logic(&mut self, screen_size: Vec2, new_screen_id: ScreensId, game: &mut Game) {
         game.world.player.inventory.clear_flying_item();
 
@@ -297,13 +296,5 @@ impl UiManager {
             screen_info.screen_center = screen_size / 2.0;
             screen.resize(&resize_args);
         }
-    }
-
-    fn add<T>(id: ScreensId, screen: T) -> ScreenInfo
-    where
-        T: ScreenBase,
-        for<'a> T: 'a
-    {
-        return ScreenInfo::new(Box::new(screen), id);
     }
 }

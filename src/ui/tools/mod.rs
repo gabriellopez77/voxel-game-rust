@@ -5,6 +5,7 @@ pub mod text;
 pub mod elements_grid;
 pub mod inventory;
 pub mod button;
+pub mod text_input;
 
 pub use {
     sprite::Sprite,
@@ -13,4 +14,5 @@ pub use {
     text::Text,
     elements_grid::ElementsGrid,
     button::Button,
+    text_input::TextInput,
 };

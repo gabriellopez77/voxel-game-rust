@@ -6,9 +6,14 @@ use crate::math::Vec2;
 pub struct Inputs {
     keys: [bool; Keys::LAST_KEY as usize],
     last_keys: [bool; Keys::LAST_KEY as usize],
-    keys_tick_info: [Vec<(bool, bool)>; Keys::LAST_KEY as usize],
+    keys_tick_info: [Vec<(bool, bool)>; Keys::LAST_KEY as usize], // current, last
+    text_input_char: char,
+    input_key: glfw::Key,
 
     tick_infos: Vec<(Vec2, i32)>,
+
+    mouse_pos_ui: Vec2,
+    last_mouse_pos_ui: Vec2,
 
     mouse_pos: Vec2,
 
@@ -29,8 +34,12 @@ impl Inputs {
             keys: [false; Keys::LAST_KEY as usize],
             last_keys: [false; Keys::LAST_KEY as usize],
             keys_tick_info: std::array::from_fn(|_| Vec::new()),
-
             tick_infos: Vec::new(),
+            text_input_char: '\0',
+            input_key: glfw::Key::Unknown,
+
+            mouse_pos_ui: Vec2::ZERO,
+            last_mouse_pos_ui: Vec2::ZERO,
 
             mouse_pos: Vec2::ZERO,
 
@@ -49,6 +58,10 @@ impl Inputs {
                 let value = (*action != glfw::Action::Release) && (*key != glfw::Key::Unknown);
 
                 self.keys[*key as usize] = value;
+
+                if *action != glfw::Action::Release {
+                    self.input_key = *key;
+                }
             }
             WindowEvent::MouseButton(button, action, _) => {
                 self.keys[*button as usize] = *action != glfw::Action::Release
@@ -64,12 +77,16 @@ impl Inputs {
                     self.tick_infos.push((self.mouse_pos_camera, self.mouse_scroll_delta));
                 }
             }
+            WindowEvent::Char(ch) => self.text_input_char = *ch,
             _ => {}
         }
     }
 
     pub fn end_frame(&mut self) {
         self.mouse_scroll_delta = 0;
+        self.last_mouse_pos_ui = self.mouse_pos_ui;
+        self.text_input_char = '\0';
+        self.input_key = glfw::Key::Unknown;
 
         for i in 0..Keys::LAST_KEY as usize {
             self.last_keys[i] = false;
@@ -99,15 +116,31 @@ impl Inputs {
         }
     }
 
-    pub fn set_ui_stage(&mut self) { self.stage = Self::UI_STAGE }
+    pub fn set_ui_stage(&mut self, pixel_scale: f32) {
+        self.stage = Self::UI_STAGE;
+
+        self.mouse_pos_ui = self.mouse_pos / pixel_scale;
+    }
+
     pub fn set_game_stage(&mut self) { self.stage = Self::GAME_STAGE }
 
     pub fn reset_camera_delta(&mut self) {
         self.last_mouse_pos_camera = self.mouse_pos_camera;
     }
 
+    pub fn get_text_input_char(&self) -> char { self.text_input_char }
+    pub fn get_input_key(&self) -> glfw::Key { self.input_key }
+
     pub fn get_camera_delta(&self) -> Vec2 { self.mouse_pos_camera - self.last_mouse_pos_camera }
-    pub fn get_mouse_pos(&self) -> Vec2 { self.mouse_pos }
+    pub fn get_mouse_pos(&self) -> Vec2 {
+        if self.stage == Self::UI_STAGE {
+            return self.mouse_pos_ui
+        }
+
+        return self.mouse_pos;
+    }
+
+    pub fn get_mouse_delta(&self) -> Vec2 { self.mouse_pos_ui - self.last_mouse_pos_ui }
 
 
     pub fn get_mouse_scroll(&self) -> i32 {
@@ -123,6 +156,9 @@ impl Inputs {
     }
 
     pub fn key_down(&self, key: Keys) -> bool {
+        //if self.stage == Self::UI_STAGE {
+        //    return self.keys[key as usize];
+        //}
         let info = &self.keys_tick_info[key as usize];
 
         if !info.is_empty() {
@@ -133,6 +169,9 @@ impl Inputs {
     }
 
     pub fn key_pressed(&self, key: Keys) -> bool {
+        if self.stage == Self::UI_STAGE {
+            return self.keys[key as usize] && !self.last_keys[key as usize];
+        }
         let info = &self.keys_tick_info[key as usize];
 
         if !info.is_empty() {
@@ -143,6 +182,9 @@ impl Inputs {
     }
 
     pub fn key_release(&self, key: Keys) -> bool {
+        if self.stage == Self::UI_STAGE {
+            return !self.keys[key as usize] && self.last_keys[key as usize];
+        }
         let info = &self.keys_tick_info[key as usize];
 
         if !info.is_empty() {
@@ -212,6 +254,7 @@ impl Inputs {
 #[derive(Copy, Clone, Eq, PartialEq)]
 #[allow(unused)]
 pub enum Keys {
+    Unknown            = -1,
     Space              = 32,
     Apostrophe         = 39,  // '
     Comma              = 44,  // ,

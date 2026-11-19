@@ -125,8 +125,8 @@ impl Game {
 
 
     pub fn start(&mut self, imgui: &mut imgui::Context) {
-        self.resources_manager.start();
-        self.global_renderer.start(&mut self.resources_manager);
+        self.global_renderer.start(&self.resources_manager.shader_path);
+        self.resources_manager.start(&mut self.global_renderer);
 
         self.ui_manager.clone().borrow_mut().start(self);
         self.add_event(GameEvents::ChangeScreen(ScreensId::StartScreen));
@@ -217,7 +217,7 @@ impl Game {
             self.world_tick_accumulator = self.tick_accumulator;
         }
 
-        inputs.set_ui_stage();
+        inputs.set_ui_stage(self.ui_manager.borrow().pixel_scale);
         self.ui_manager.clone().borrow_mut().update(dt, self, inputs);
     }
 

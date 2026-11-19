@@ -1,4 +1,5 @@
 use crate::game::Game;
+use crate::inputs::Inputs;
 use crate::math::Vec2;
 use crate::render::UiRenderer;
 use crate::ui::common::{FlyingItem, SlotHover, SlotHoverInfo};
@@ -11,8 +12,7 @@ pub struct UiCommonUpdateArgs<'a> {
     pub screen_size: Vec2,
     pub screen_center: Vec2,
 
-    pub mouse_pos: Vec2,
-
+    pub inputs: &'a Inputs,
     pub game: &'a mut Game,
 }
 

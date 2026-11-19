@@ -1,26 +1,22 @@
 use crate::{
-    math::{Color4b, Vec2, Vec2i16},
+    math::{Color4b, Vec2, Vec4},
     render::{
-        UiRenderer,
-        Texture,
-        GlobalRenderer,
-        vertices_data::SpritesVertices,
+        Texture, UiRenderer, vertices_data::SpritesVertices,
     },
-    ui::tools::UiElement,
-    resources::TexCoords,
+    resources::TexCoords, ui::tools::UiElement,
 };
 
 
 pub struct Slice {
     position: Vec2,
     size: Vec2,
-    texture_idx: u8,
+    texture_idx: u32,
 
     pub color: Color4b,
 
     corner: u8,
 
-    slice_tex: [TexCoords; 9],
+    slice_tex: [Vec4; 9],
     slice_size: [Vec2; 9],
     slice_position: [Vec2; 9],
 }
@@ -53,7 +49,7 @@ impl Slice {
 
             corner: 0,
 
-            slice_tex: [TexCoords::ZERO; 9],
+            slice_tex: [Vec4::ZERO; 9],
             slice_size: [Vec2::ZERO; 9],
             slice_position: [Vec2::ZERO; 9],
         }
@@ -67,8 +63,8 @@ impl Slice {
             let size = self.slice_size[i];
 
             renderer.add_sprite(SpritesVertices{
-                position: Vec2i16::new(pos.x as i16, pos.y as i16),
-                size: Vec2i16::new(size.x as i16, size.y as i16),
+                position: [pos.x as i16, pos.y as i16],
+                size: [size.x as i16, size.y as i16],
                 uv: self.slice_tex[i],
                 color: self.color,
                 texture_idx: self.texture_idx,
@@ -76,29 +72,29 @@ impl Slice {
         }
     }
 
-    pub fn set_texture_from_coords(&mut self, coords: TexCoords, corner: u8, corner_norm: f32) {
+    pub fn set_texture_from_coords(&mut self, coords: &TexCoords, corner: u8) {
         self.corner = corner;
-        self.texture_idx = GlobalRenderer::UI_SPRITES_TEXTURE_IDX;
+        self.texture_idx = coords.get_idx();
 
-        let cx = corner_norm;
-        let cy = corner_norm;
+        let cx = corner as f32 / coords.get_texture_size().x;
+        let cy = corner as f32 / coords.get_texture_size().y;
 
         let top = coords.miny;
         let bottom = coords.maxy;
         let left = coords.minx;
         let right = coords.maxx;
 
-        self.slice_tex[0] = TexCoords::new(left, top, left + cx, top + cy);
-        self.slice_tex[1] = TexCoords::new(left + cx, top, right - cx, top + cy);
-        self.slice_tex[2] = TexCoords::new(right - cx, top, right, top + cy);
+        self.slice_tex[0] = Vec4::new(left, top, left + cx, top + cy);
+        self.slice_tex[1] = Vec4::new(left + cx, top, right - cx, top + cy);
+        self.slice_tex[2] = Vec4::new(right - cx, top, right, top + cy);
 
-        self.slice_tex[3] = TexCoords::new(left, top + cy, left + cx, bottom - cy);
-        self.slice_tex[4] = TexCoords::new(left + cx, top + cy, right - cx, bottom - cy);
-        self.slice_tex[5] = TexCoords::new(right - cx, top + cy, right, bottom - cy);
+        self.slice_tex[3] = Vec4::new(left, top + cy, left + cx, bottom - cy);
+        self.slice_tex[4] = Vec4::new(left + cx, top + cy, right - cx, bottom - cy);
+        self.slice_tex[5] = Vec4::new(right - cx, top + cy, right, bottom - cy);
 
-        self.slice_tex[6] = TexCoords::new(left, bottom - cy, left + cx, bottom);
-        self.slice_tex[7] = TexCoords::new( left + cx, bottom - cy, right - cx, bottom);
-        self.slice_tex[8] = TexCoords::new(right - cx, bottom - cy, right, bottom);
+        self.slice_tex[6] = Vec4::new(left, bottom - cy, left + cx, bottom);
+        self.slice_tex[7] = Vec4::new( left + cx, bottom - cy, right - cx, bottom);
+        self.slice_tex[8] = Vec4::new(right - cx, bottom - cy, right, bottom);
 
         self.update_size();
         self.update_position();
@@ -108,9 +104,8 @@ impl Slice {
         self.corner = corner;
 
         let coords = tex.get_coords(name);
-        let cx = corner as f32 / tex.get_size().x;
 
-        self.set_texture_from_coords(coords, corner, cx);
+        self.set_texture_from_coords(&coords, corner);
     }
 
     fn update_size(&mut self) {

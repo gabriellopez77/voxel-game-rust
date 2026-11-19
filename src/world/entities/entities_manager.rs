@@ -41,8 +41,8 @@ impl EntitiesManager {
 
     pub fn get_entities_count(&self) -> i32 { self.entities_count }
 
-    pub fn start(&mut self, global_renderer: &GlobalRenderer) {
-        self.renderer.start(global_renderer);
+    pub fn start(&mut self, resources: &ResourcesManager, global_renderer: &GlobalRenderer) {
+        self.renderer.start(resources, global_renderer);
     }
 
     pub fn tick(&mut self,

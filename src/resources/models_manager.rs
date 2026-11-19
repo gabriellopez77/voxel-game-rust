@@ -35,7 +35,7 @@ struct PresetProfileInfo {
 #[derive(Deserialize)]
 struct PresetInfo {
     #[serde(rename = "playerHand")]
-    player_hand: TransformDisplayInfo,
+    player_hand: HashMap<String, TransformDisplayInfo>,
 
     sets: Vec<PresetProfileInfo>,
 }
@@ -43,6 +43,9 @@ struct PresetInfo {
 pub struct ModelsManager {
     error_model: Option<Arc<ItemBlockModel>>,
     hand_model: Option<Arc<ItemBlockModel>>,
+
+    right_hand_transform: Transform,
+    left_hand_transform: Transform,
 
     models: HashMap<String, Arc<ItemBlockModel>>,
 
@@ -54,6 +57,9 @@ impl ModelsManager {
         Self {
             error_model: None,
             hand_model: None,
+
+            right_hand_transform: Transform::new(),
+            left_hand_transform: Transform::new(),
 
             models: HashMap::new(),
 
@@ -68,6 +74,9 @@ impl ModelsManager {
 
         return self.error_model.as_ref().unwrap().clone();
     }
+
+    pub fn get_right_hand_transform(&self) -> &Transform { &self.right_hand_transform }
+    pub fn get_left_hand_transform(&self) -> &Transform { &self.right_hand_transform }
 
     pub fn get_hand_model(&self) -> Arc<ItemBlockModel> { self.hand_model.as_ref().unwrap().clone() }
 
@@ -126,16 +135,21 @@ impl ModelsManager {
         if let Ok(content) = file_content {
             match serde_json::from_str::<PresetInfo>(&content) {
                 Ok(info) => {
-                    let hand_display_info = Transform {
-                        position: Vec3::from_arr(info.player_hand.position),
-                        rotation: Vec3::from_arr(info.player_hand.rotation),
-                        scale: Vec3::from_arr(info.player_hand.scale),
-                    };
+                    if let Some(hand_display) = info.player_hand.get("right") {
+                        self.right_hand_transform = Transform {
+                            position: Vec3::from_arr(hand_display.position),
+                            rotation: Vec3::from_arr(hand_display.rotation),
+                            scale: Vec3::from_arr(hand_display.scale),
+                        };
+                    }
 
-                    let mut hand_display = ItemDisplayInfo::default();
-                    hand_display.firstperson = hand_display_info;
-
-                    self.display_presets.insert("playerHand".to_string(), hand_display);
+                    if let Some(hand_display) = info.player_hand.get("left") {
+                        self.left_hand_transform = Transform {
+                            position: Vec3::from_arr(hand_display.position),
+                            rotation: Vec3::from_arr(hand_display.rotation),
+                            scale: Vec3::from_arr(hand_display.scale),
+                        };
+                    }
 
                     for set in info.sets {
                         let firstperson_display = if let Some(preset_info) = set.firstperson {
@@ -205,7 +219,7 @@ impl ModelsManager {
 
         let scale = 1.0 / Vec3::new(width as f32, height as f32, 16.0);
 
-        let tex_coords = TexCoords::new(minx as f32, miny as f32, (minx + width) as f32, (miny + height) as f32).normalized(tex_size);
+        let tex_coords = TexCoords::from_texture(&texture, false, minx as f32, miny as f32, (minx + width) as f32, (miny + height) as f32).normalized();
 
         // create only 1 quad for front and back face
 

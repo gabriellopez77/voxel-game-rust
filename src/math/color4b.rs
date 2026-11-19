@@ -27,7 +27,7 @@ impl Color4b {
         return Self {r, g, b, a };
     }
 
-    pub fn normalized(&self) -> Vec4 {
+    pub fn normalized(self) -> Vec4 {
         Vec4::new(self.r as f32, self.g as f32, self.b as f32, self.a as f32) / 255.0
     }
 }

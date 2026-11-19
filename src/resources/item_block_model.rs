@@ -97,10 +97,10 @@ impl Default for ItemBlockModel {
             west_vertices: Vec::default(),
             east_vertices: Vec::default(),
 
-            particle_coords: TexCoords::default(),
+            particle_coords: TexCoords::DEFAULT,
             ambient_occlusion: false,
 
-            icon_coords: TexCoords::default(),
+            icon_coords: TexCoords::DEFAULT,
 
             display_info: ItemDisplayInfo::default(),
 
@@ -288,8 +288,8 @@ impl ItemBlockModel {
         if let Some(ref parent_name) = model_info.parent {
             // generated 3d shape from texture
             if parent_name == "builtin/generated" {
-                let error_coords = texture.get_error_coords();
-                let tex_coords = used_textures.get("#layer0").unwrap_or(&error_coords).denormalized(texture.get_size());
+                let error_coords = TexCoords::DEFAULT;
+                let tex_coords = used_textures.get("#layer0").unwrap_or(&error_coords).denormalized();
 
                 let (scale, mesh) = ModelsManager::create_shape_from_texture(texture,
                     tex_coords.minx as u32,
@@ -623,7 +623,7 @@ impl ItemBlockModel {
         texture_size: Vec2
     ) -> (Vec2, Vec2, Vec2, Vec2) {
         let tex_coords = used_textures.get(&face_info.texture_name)
-            .unwrap_or_else(|| used_textures.get("#missing").unwrap()).denormalized(texture_size);
+            .unwrap_or_else(|| used_textures.get("#missing").unwrap()).denormalized();
 
 
         let tex_size = tex_coords.get_size();

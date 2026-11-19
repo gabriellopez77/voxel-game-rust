@@ -1,9 +1,10 @@
 use std::{cell::RefCell, rc::Rc};
 
-use rand::RngExt;
-
 use crate::{
-    math::{self, Color4b, Transform, Vec3}, render::{EntitiesRenderer, GlobalRenderer, Mesh}, resources::ResourcesManager, world::{
+    math::{self, Transform, Vec3},
+    render::{EntitiesRenderer, GlobalRenderer, Mesh},
+    resources::ResourcesManager,
+    world::{
         Aabb,
         blocks::{BlockIdState, block_registry},
         entities::{EntityBase, EntityProperties, EntityTypes, EntityUpdateArgs},
@@ -29,7 +30,7 @@ impl EntityBase for ItemDrop {
     fn get_type(&self) -> EntityTypes { EntityTypes::ItemDrop }
 
     fn start(&mut self, resources: &mut ResourcesManager) {
-        let model = block_registry::get().get(self.id_state).get_model(self.id_state.state);
+        let model = block_registry::get().get(self.id_state).get_default_model();
 
         let (scale, mesh) = model.get_mesh();
         self.mesh = Some(mesh);
@@ -86,10 +87,10 @@ impl ItemDrop {
     pub fn new_from_block_break(global_block: Vec3, id_state: BlockIdState) -> Self {
         let mut item_drop = Self::new(global_block + 0.5, id_state);
         item_drop.properties.velocity = Vec3::new(
-            rand::rng().random_range(-1.0..=1.0),
-            rand::rng().random_range(0.1..=1.0),
-            rand::rng().random_range(-1.0..=1.0),
-        ) * rand::rng().random_range(0.0..=7.0);
+            math::rand_range_f32(-1.0, 1.0),
+            math::rand_range_f32(0.1, 1.0),
+            math::rand_range_f32(-1.0, 1.0),
+        ) * math::rand_range_f32(0.0, 7.0);
 
         return item_drop;
     }

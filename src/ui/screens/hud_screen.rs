@@ -23,7 +23,6 @@ pub struct HudScreen {
     hotbar_selected_slot: Sprite,
     hotbar_slots: [SlotData; PlayerInventory::HOTBAR_SLOTS_COUNT],
     hotbar_slots_background: [Slice; PlayerInventory::HOTBAR_SLOTS_COUNT],
-    hotbar_grid: ElementsGrid,
 }
 
 impl ScreenBase for HudScreen {
@@ -49,16 +48,27 @@ impl ScreenBase for HudScreen {
 
             slot.set_texture(&args.resources.ui_sprites_texture, "hotbar_slot", 2);
             slot.set_size(20.0, 20.0);
-
-            self.hotbar_grid.add(slot);
         }
-
-
-        self.hotbar_grid.update();
     }
 
     fn update(&mut self, args: &mut ScreenUpdateArgs) {
         let player_inventory = &args.game.world.player.inventory;
+
+        let mut hotbar_grid = ElementsGrid::new(
+            &mut self.hotbar_slots_background,
+            Alignment::Horizontal, PlayerInventory::HOTBAR_SLOTS_COUNT, 2.0
+        );
+
+        hotbar_grid.set_pos(
+            args.screen_center.x - hotbar_grid.get_size().x / 2.0,
+            args.screen_size.y - hotbar_grid.get_size().y - 6.0
+        );
+
+        hotbar_grid.update();
+
+        for i in 0..PlayerInventory::HOTBAR_SLOTS_COUNT {
+            self.hotbar_slots[i].set_center(&self.hotbar_slots_background[i]);
+        }
 
         // update selected slot position
         let selected_index = player_inventory.get_selected_hotbar_index() as usize;
@@ -70,7 +80,7 @@ impl ScreenBase for HudScreen {
 
             self.item_name_text.set_pos(
                 self.item_name_text.get_centerx(&self.hotbar_selected_slot),
-                self.hotbar_grid.get_pos().y - self.item_name_text.get_size().y - 7.0
+                &self.hotbar_selected_slot.get_pos().y - self.item_name_text.get_size().y - 5.0
             );
         }
         else {
@@ -101,18 +111,6 @@ impl ScreenBase for HudScreen {
 
     fn resize(&mut self, args: &ScreenResizeArgs) {
         self.crosshair.set_posv(args.screen_center - self.crosshair.get_size() / 2.0);
-
-        let hotbar_grid_size = self.hotbar_grid.get_size();
-        self.hotbar_grid.set_pos(
-            args.screen_center.x - hotbar_grid_size.x / 2.0,
-            args.screen_size.y - hotbar_grid_size.y - 6.0
-        );
-        self.hotbar_grid.update();
-
-
-        for i in 0..PlayerInventory::HOTBAR_SLOTS_COUNT {
-            self.hotbar_slots[i].set_center(&self.hotbar_slots_background[i]);
-        }
     }
 }
 
@@ -125,7 +123,6 @@ impl HudScreen {
             hotbar_selected_slot: Sprite::new(),
             hotbar_slots: array::from_fn(|_| SlotData::new()),
             hotbar_slots_background: array::from_fn(|_| Slice::new()),
-            hotbar_grid: ElementsGrid::new(Alignment::Horizontal, 9, 2.0),
         }
     }
 }

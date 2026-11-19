@@ -25,7 +25,7 @@ pub struct ScreenInfo {
 }
 
 impl ScreenInfo {
-    pub fn new(screen: Box<dyn ScreenBase>, id: ScreensId) -> Self {
+    pub fn new(id: ScreensId, screen: Box<dyn ScreenBase>) -> Self {
         Self {
             screen_size: Vec2::ZERO,
             screen_center: Vec2::ZERO,
@@ -49,8 +49,6 @@ pub struct ScreenUpdateArgs<'a> {
 
     pub screen_size: Vec2,
     pub screen_center: Vec2,
-
-    pub mouse_pos: Vec2,
 
     pub game: &'a mut Game,
     pub inputs: &'a Inputs,

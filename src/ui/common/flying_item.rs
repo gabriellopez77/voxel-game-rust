@@ -27,7 +27,7 @@ impl FlyingItem {
 
     pub fn update(&mut self, args: &mut UiCommonUpdateArgs) {
         self.item.update(&args.game.world.player.inventory);
-        self.item.set_posv(args.mouse_pos - (self.item.get_size() / 2.0));
+        self.item.set_posv(args.inputs.get_mouse_pos() - (self.item.get_size() / 2.0));
     }
 
     pub fn draw(&mut self, renderer: &mut UiRenderer) {

@@ -45,8 +45,6 @@ pub struct ChunkData {
     pub(super) shared_content: RwLock<ChunkDataSharedContent>,
 }
 
-unsafe impl Sync for ChunkData {}
-
 impl<'a> InternalReadBehavior<'a, RwLockReadGuard<'a, ChunkDataSharedContent>> for ChunkData {
     fn get_content(&self) -> &ChunkDataContent { &self.content }
     fn get_shared_content(&self) -> RwLockReadGuard<'_, ChunkDataSharedContent> {

@@ -11,7 +11,7 @@ layout(location = 0) out vec4 FragColor;
 
 void main()
 {
-    if (TextureIdx == 255)
+    if (TextureIdx == INVALID_TEXTURE_IDX)
     {
         FragColor = Color;
     }

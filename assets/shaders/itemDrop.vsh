@@ -7,6 +7,7 @@
 layout(push_constant) uniform PushConstants {
     mat4 model;
     uint lightLevels;
+    uint textureIdx;
 } push;
 
 layout(location = 0) in vec3 aVertex;
@@ -17,6 +18,7 @@ layout(location = 0) out vec3 Normal;
 layout(location = 1) out vec2 TexCoords;
 layout(location = 2) out vec2 LightLevels;
 layout(location = 3) out vec2 FogResult;
+layout(location = 4) out uint TextureIdx;
 
 void main()
 {
@@ -28,4 +30,5 @@ void main()
     TexCoords = aTexCoords;
     LightLevels = extractLightLevels(push.lightLevels);
     FogResult = calculateFog(viewSpace.xyz);
+    TextureIdx = push.textureIdx;
 }

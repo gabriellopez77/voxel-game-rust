@@ -15,7 +15,7 @@ layout(location = 0) out vec4 FragColor;
 
 void main()
 {
-    vec4 tex = bindlessTexture(WORLD_TEXTURE_IDX, TexCoords);
+    vec4 tex = bindlessTexture(TextureIdx, TexCoords);
 
     if (tex.a < 0.1)
         discard;

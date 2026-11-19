@@ -9,9 +9,6 @@ pub enum DrawType {
 
 pub struct DrawInfo {
     pub pipeline: vk::Pipeline,
-    pub pipeline_layout: vk::PipelineLayout,
-    pub descriptors_sets: [vk::DescriptorSet; vkutl::MAX_DESCRIPTORS_BINDING_COUNT],
-    pub descriptors_count: u32,
 
     pub buffers: [vk::Buffer; vkutl::MAX_VERTEX_BINDING_COUNT],
     pub index_buffer: vk::Buffer,
@@ -23,13 +20,11 @@ pub struct DrawInfo {
 
 impl Ord for DrawInfo {
     fn cmp(&self, other: &Self) -> std::cmp::Ordering {
-        if self.pipeline != other.pipeline {
-            return self.pipeline.cmp(&other.pipeline)
-        }
+        return self.pipeline.cmp(&other.pipeline)
+
 
         //if self.pipeline_layout != other.pipeline_layout {
         //}
-        return self.pipeline_layout.cmp(&other.pipeline_layout)
 
         //if self.vertices_buffer[0] != other.vertices_buffer[0] ||
         //   self.vertices_buffer[1] != other.vertices_buffer[1] {

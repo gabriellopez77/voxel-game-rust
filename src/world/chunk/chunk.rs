@@ -12,7 +12,7 @@ use crate::{
        vertices_data::{BlockItemVertices, ChunkVertices},
    },
    world::{
-       Aabb, ChunksManager,
+       Aabb,
        blocks::{block_behaviors::BlockBehaviorsState, block_registry},
        chunk::{
            NeighborsChunksGetter,
