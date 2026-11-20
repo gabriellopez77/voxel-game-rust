@@ -113,7 +113,7 @@ impl Window {
                 first_time = false;
             }
 
-            game.update(dt, time, self, &mut inputs);
+            game.update(dt, self, &mut inputs);
             game.render(dt, &mut imgui);
 
 

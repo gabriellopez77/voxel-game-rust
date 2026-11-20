@@ -108,7 +108,7 @@ impl Sky {
         self.sun_azimuty_rotate_gradient.update(cycle_tick as f32);
 
         self.sky_bodies.tick(cycle_tick);
-        self.clouds.tick(camera.get_pos(), cycle_tick);
+        self.clouds.tick(camera.get_position(), cycle_tick);
 
         if camera.is_underwater {
             let underwater_fog_distance = 0.5;

@@ -86,7 +86,7 @@ impl UiManager {
     }
 
     pub fn current_screen_is(&self, other: ScreensId) -> bool {self.current_screen_id == other }
-    pub fn get_current_screen(&self) -> ScreensId { self.current_screen_id }
+    pub fn get_current_screen_id(&self) -> ScreensId { self.current_screen_id }
 
     pub fn start(&mut self, game: &mut Game) {
         self.in_world_background.color = Color4b::new(0, 0, 0, 128);

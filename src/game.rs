@@ -85,6 +85,7 @@ pub struct Game {
 
     flags: GameFlags,
     state: GameStates,
+    player_state: PlayerStates,
 
     tick_accumulator: f32,
     world_tick_accumulator: f32,
@@ -110,6 +111,7 @@ impl Game {
 
             flags: GameFlags::EMPTY,
             state: GameStates::None,
+            player_state: PlayerStates::Menu,
 
             tick_accumulator: 0.0,
             world_tick_accumulator: 0.0,
@@ -155,7 +157,7 @@ impl Game {
         imgui.io_mut().display_size = [1050.0, 650.0];
     }
 
-    pub fn update(&mut self, dt: f32, time: f32, window: &mut Window, inputs: &mut Inputs) {
+    pub fn update(&mut self, dt: f32, window: &mut Window, inputs: &mut Inputs) {
         // process events
         self.process_events(window);
 
@@ -195,14 +197,21 @@ impl Game {
             self.tick += 1;
 
             if self.flags.contains(GameFlags::IN_WORLD) || self.state == GameStates::Loading {
+                let current_screen_id = ui_manager.borrow().get_current_screen_id();
+
+                self.player_state = if current_screen_id == ScreensId::HudScreen {
+                     PlayerStates::Active
+                } else { PlayerStates::Menu };
+
                 let mut tick_args = WorldTickArgs {
                     events_queue: &mut self.events_queue,
                     inputs,
                     tick: self.tick,
-                    current_screen_id: ui_manager.borrow().get_current_screen(),
+                    current_screen_id,
                     resources: &mut self.resources_manager,
                     game_state: self.state,
                     game_flags: self.flags,
+                    player_state: self.player_state
                 };
 
                 self.world.tick(&mut tick_args);

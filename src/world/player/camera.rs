@@ -30,15 +30,14 @@ impl Plane {
 
 pub struct Camera {
     position: Vec3,
-    chunk_block: Vec3i,
-    chunk_pos: Vec3i,
 
     last_target: Vec3,
     last_position: Vec3,
 
     target: Vec3,
     direction: Vec3,
-    rot: Vec2,
+    rotation: Vec2,
+    last_rotation: Vec2,
 
     pub view_matrix: Matrix4,
     pub projection_matrix: Matrix4,
@@ -57,15 +56,14 @@ impl Camera {
     pub fn new() -> Self {
         Self {
             position: Vec3::ZERO,
-            chunk_block: Vec3i::ZERO,
-            chunk_pos: Vec3i::ZERO,
 
             last_target: Vec3::ZERO,
             last_position: Vec3::ZERO,
 
             target: Vec3::ZERO,
             direction: Vec3::new(1.0, 0.0, 0.0),
-            rot: Vec2::ZERO,
+            rotation: Vec2::ZERO,
+            last_rotation: Vec2::ZERO,
 
             view_matrix: Matrix4::ZERO,
             projection_matrix: Matrix4::ZERO,
@@ -85,18 +83,19 @@ impl Camera {
 
     }
 
-    pub fn get_perspective_type(&self) -> PerspectiveMode { self.perspective_mode }
-    pub fn get_pos(&self) -> Vec3 { self.position }
-    pub fn get_dir(&self) -> Vec3 { self.direction }
-    pub fn get_rot(&self) -> Vec2 { self.rot }
+    pub fn get_perspective(&self) -> PerspectiveMode { self.perspective_mode }
+    pub fn get_position(&self) -> Vec3 { self.position }
+    pub fn get_direction(&self) -> Vec3 { self.direction }
+    pub fn get_rotation(&self) -> Vec2 { self.rotation }
+    pub fn get_rotation_delta(&self) -> Vec2 { self.rotation - self.last_rotation }
 
     pub fn get_forward(&self) -> Vec3 {
-        let yaw_rad = self.rot.x.to_radians();
+        let yaw_rad = self.rotation.x.to_radians();
 
         Vec3::new(yaw_rad.cos(), 0.0, yaw_rad.sin())
     }
 
-    pub fn change_type(&mut self, new_type: PerspectiveMode) {
+    pub fn set_perspective(&mut self, new_type: PerspectiveMode) {
         self.view_changed = true;
 
         self.perspective_mode = new_type;
@@ -108,13 +107,13 @@ impl Camera {
 
         self.process_rotation(new_pos, camera_delta, planet);
 
-        self.chunk_pos = math::get_chunk_pos(self.position);
-        self.chunk_block = math::get_chunk_block(self.chunk_pos, self.position);
+        let chunk_pos = math::get_chunk_pos(self.position);
+        let chunk_block = math::get_chunk_block(chunk_pos, self.position);
 
 
         // check if camera is on water
-        self.is_underwater = if let Some(chunk) = planet.chunks_manager.get_chunk(self.chunk_pos) {
-            *chunk.data.get_block_properties(self.chunk_block) == *block_registry::get().water_block.get_properties()
+        self.is_underwater = if let Some(chunk) = planet.chunks_manager.get_chunk(chunk_pos) {
+            *chunk.data.get_block_properties(chunk_block) == *block_registry::get().water_block.get_properties()
         } else { false };
     }
 
@@ -133,6 +132,10 @@ impl Camera {
 
         self.view_changed = true;
         self.update_matrices(position, target);
+    }
+
+    pub fn reset_rotation(&mut self) {
+        self.last_target = self.target;
     }
 
     pub fn resize(&mut self, width: f32, height: f32) {
@@ -169,16 +172,16 @@ impl Camera {
         let delta = camera_delta * SENSITIVYTY;
 
 
-        let last_rotate = self.rot;
+        self.last_rotation = self.rotation;
 
-        self.rot.x += delta.x;
-        self.rot.y -= delta.y;
+        self.rotation.x += delta.x;
+        self.rotation.y -= delta.y;
 
-        self.rot.y = self.rot.y.clamp(-89.0, 89.0);
+        self.rotation.y = self.rotation.y.clamp(-89.0, 89.0);
 
-        self.direction = Vec3::dir_from_rotation(self.rot).normalized();
+        self.direction = Vec3::dir_from_rotation(self.rotation).normalized();
 
-        if last_rotate != self.rot || self.position != new_pos {
+        if self.last_rotation != self.rotation || self.position != new_pos {
             self.view_changed = true;
         }
 
@@ -256,11 +259,6 @@ impl Camera {
             }
         });
 
-        if let Some(pos) = pos {
-            return pos
-        }
-        else {
-            return ray_origin + ray_dir * DISTANCE;
-        }
+        return if let Some(pos) = pos { pos } else { ray_origin + ray_dir * DISTANCE };
     }
 }

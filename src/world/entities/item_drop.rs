@@ -3,8 +3,7 @@ use std::{cell::RefCell, rc::Rc};
 use crate::{
     math::{self, Transform, Vec3},
     render::{EntitiesRenderer, GlobalRenderer, Mesh},
-    resources::ResourcesManager,
-    world::{
+    resources::ResourcesManager, world::{
         Aabb,
         blocks::{BlockIdState, block_registry},
         entities::{EntityBase, EntityProperties, EntityTypes, EntityUpdateArgs},

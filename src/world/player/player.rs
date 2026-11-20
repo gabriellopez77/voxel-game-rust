@@ -40,7 +40,6 @@ pub struct Player {
     in_water: bool,
     flying_mode: bool,
     on_ground: bool,
-    pub state: PlayerStates,
 
     head: EntitiesCubesVertices,
     left_leg: EntitiesCubesVertices,
@@ -67,7 +66,6 @@ impl Player {
             in_water: false,
             flying_mode: false,
             on_ground: false,
-            state: PlayerStates::Menu,
 
             left_leg: EntitiesCubesVertices::default(),
             right_leg: EntitiesCubesVertices::default(),
@@ -166,11 +164,6 @@ impl Player {
         particles_manager: &mut ParticlesManager,
         entities_manager: &mut EntitiesManager
     ) {
-        self.state = if args.current_screen_id == ScreensId::HudScreen {
-             PlayerStates::Active
-        } else { PlayerStates::Menu };
-
-
         let walking = self.process_input(args);
         self.process_collision(Game::FIXED_DT, planet, args.inputs);
 
@@ -182,34 +175,38 @@ impl Player {
             }
         });
 
-
-        let last_camera_rot = self.camera.get_rot();
         self.camera.update(&self.aabb, planet, args.inputs.get_camera_delta());
 
 
-        let ray_result = self.update_ray_casting(planet, particles_manager, args.inputs, entities_manager);
+        let ray_result = self.update_ray_casting(
+            args.player_state,
+            planet,
+            particles_manager,
+            args.inputs,
+            entities_manager
+        );
 
         self.selection_box.update(&ray_result);
 
         let mut action = false;
 
-        if self.state == PlayerStates::Active {
+        if args.player_state == PlayerStates::Active {
             let hand_slot = self.inventory.get_hand_slot();
 
             if args.inputs.key_pressed(Keys::Q) && let Some((_, id_state)) = hand_slot.get_as_block() {
                 action |= true;
 
                 let mut item_drop = ItemDrop::new(self.get_head_pos(), id_state);
-                item_drop.properties.velocity = self.camera.get_dir() * 7.0;
+                item_drop.properties.velocity = self.camera.get_direction() * 7.0;
 
                 entities_manager.add_entity(item_drop);
             }
 
             if args.inputs.key_pressed(Keys::F5) {
-                match self.camera.get_perspective_type() {
-                    PerspectiveMode::FirstPerson => self.camera.change_type(PerspectiveMode::ThridPersonBack),
-                    PerspectiveMode::ThridPersonBack => self.camera.change_type(PerspectiveMode::ThridPersonFront),
-                    PerspectiveMode::ThridPersonFront => self.camera.change_type(PerspectiveMode::FirstPerson),
+                match self.camera.get_perspective() {
+                    PerspectiveMode::FirstPerson => self.camera.set_perspective(PerspectiveMode::ThridPersonBack),
+                    PerspectiveMode::ThridPersonBack => self.camera.set_perspective(PerspectiveMode::ThridPersonFront),
+                    PerspectiveMode::ThridPersonFront => self.camera.set_perspective(PerspectiveMode::FirstPerson),
                 }
             }
 
@@ -259,7 +256,7 @@ impl Player {
             action,
             walking,
             self.velocity,
-            self.camera.get_rot() - last_camera_rot,
+            self.camera.get_rotation_delta(),
             self.light_levels
         );
 
@@ -273,7 +270,7 @@ impl Player {
 
         self.selection_box.draw(global_renderer);
 
-        if self.camera.get_perspective_type() == PerspectiveMode::FirstPerson {
+        if self.camera.get_perspective() == PerspectiveMode::FirstPerson {
             self.first_person.draw(tick_alpha, global_renderer);
 
             return;
@@ -285,11 +282,11 @@ impl Player {
 
         let mut global_matrix = Matrix4::IDENTITY;
         global_matrix.translatev(global_pos);
-        global_matrix.rotate_xyz(0.0, -self.camera.get_rot().x - 90.0, 0.0);
+        global_matrix.rotate_xyz(0.0, -self.camera.get_rotation().x - 90.0, 0.0);
 
         let mut head_matrix = Matrix4::IDENTITY;
         head_matrix.translate(0.0, 24.0 / 16.0, 0.0);
-        head_matrix.rotate_xyz(self.camera.get_rot().y, 0.0, 0.0);
+        head_matrix.rotate_xyz(self.camera.get_rotation().y, 0.0, 0.0);
         head_matrix.translate(0.0, -24.0 / 16.0, 0.0);
 
         let mut left_leg = self.left_leg.clone();
@@ -322,6 +319,7 @@ impl Player {
     }
 
     fn update_ray_casting(&mut self,
+        player_state: PlayerStates,
         planet: &Planet,
         particles_manager: &mut ParticlesManager,
         inputs: &Inputs,
@@ -331,7 +329,7 @@ impl Player {
 
         const RAY_LENGHT: f32 = 4.5;
         let ray_pos = self.get_head_pos();
-        let ray_dir = self.camera.get_dir();
+        let ray_dir = self.camera.get_direction();
 
         planet.iterate_over_blocks_raycast(ray_pos, ray_dir, RAY_LENGHT, |stop, it| {
             if let Some(ref selection_box) = block_registry::get().get(it.id_state).get_selection_box(it.id_state.state) {
@@ -339,7 +337,7 @@ impl Player {
 
                 if let Some(hit) = aabb.ray_intersect(ray_pos, ray_dir) {
                     // break block
-                    if inputs.mouse_pressed(MouseButton::Left) && self.state == PlayerStates::Active {
+                    if inputs.mouse_pressed(MouseButton::Left) && player_state == PlayerStates::Active {
                         planet.destroy_block(&it.chunk, it.chunk_block, particles_manager, entities_manager);
                     }
 
@@ -359,7 +357,7 @@ impl Player {
     }
 
     fn process_input(&mut self, args: &mut WorldTickArgs) -> bool {
-        if self.state == PlayerStates::Menu { return false }
+        if args.player_state == PlayerStates::Menu { return false }
 
         let mut dir = Vec3::ZERO;
 

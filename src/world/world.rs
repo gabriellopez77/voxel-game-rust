@@ -25,6 +25,7 @@ pub struct WorldTickArgs<'a> {
     pub resources: &'a mut ResourcesManager,
     pub game_state: GameStates,
     pub game_flags: GameFlags,
+    pub player_state: PlayerStates,
 }
 
 pub struct World {
@@ -79,8 +80,10 @@ impl World {
             return;
         }
 
-        if self.player.state == PlayerStates::Menu {
+        if args.player_state == PlayerStates::Menu {
             args.inputs.reset_camera_delta();
+            self.player.camera.reset_rotation();
+
         }
 
         if args.game_flags.contains(GameFlags::PAUSED) {
@@ -103,7 +106,7 @@ impl World {
         self.player.draw(tick_alpha, &mut self.entities_manager.renderer, global_renderer);
 
         self.planet.draw(dt, &self.player.camera, &mut self.chunks_renderer);
-        self.particles_manager.draw(tick_alpha, global_renderer, self.player.camera.get_rot());
+        self.particles_manager.draw(tick_alpha, global_renderer, self.player.camera.get_rotation());
 
         self.player.camera.view_changed = false;
 
