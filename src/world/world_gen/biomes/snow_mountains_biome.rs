@@ -1,6 +1,5 @@
 use crate::world::{
-        blocks::{BlockBehaviors, block_registry},
-        world_gen::biomes::BiomeBase
+        blocks::block_registry, items::ItemIdState, world_gen::biomes::BiomeBase
     };
 
 
@@ -8,15 +7,15 @@ pub struct SnowMountainsBiome {
 }
 
 impl BiomeBase for SnowMountainsBiome {
-    fn get_surface_block(&self) -> &'static dyn BlockBehaviors {
+    fn get_surface_block(&self) -> ItemIdState {
         block_registry::get().snow_block
     }
 
-    fn get_underground_block(&self) -> &'static dyn BlockBehaviors {
+    fn get_underground_block(&self) -> ItemIdState {
         block_registry::get().stone
     }
 
-    fn get_surface_decorations(&self) -> &'static dyn BlockBehaviors {
+    fn get_surface_decorations(&self) -> ItemIdState {
         block_registry::get().snow_layer
     }
 }

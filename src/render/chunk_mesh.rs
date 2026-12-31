@@ -38,7 +38,7 @@ impl ChunkMesh {
         if self.mesh_empty { return }
 
         if self.instance_data.fade_in_effect < 0.95 {
-            self.instance_data.fade_in_effect = math::lerp(self.instance_data.fade_in_effect, 1.0, dt * 4.0);
+            self.instance_data.fade_in_effect = math::lerp(self.instance_data.fade_in_effect, 1.0, dt * 3.5);
         }
         else {
             self.instance_data.fade_in_effect = 1.0;

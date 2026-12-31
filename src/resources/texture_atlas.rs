@@ -2,7 +2,7 @@ use std::path::PathBuf;
 use crate::math::Vec4;
 
 
-pub fn create(images_path: &[PathBuf], width: i32, height: i32) -> (Vec<u8>, Vec<(String, Vec4)>) {
+pub fn create(images_path: &[PathBuf], width: u32, height: u32) -> (Vec<u8>, Vec<(String, Vec4)>) {
     let mut root = Node::new(0, 0, width, height);
 
     let buffer_size = (width * height * 4) as usize;
@@ -29,8 +29,8 @@ pub fn create(images_path: &[PathBuf], width: i32, height: i32) -> (Vec<u8>, Vec
     return (atlas_pixels, images_coords);
 }
 
-fn add_image(root: &mut Box<Node>, image_info: &image::DynamicImage, atlas_pixels: &mut [u8], atlas_width: i32) -> Option<ImageRect> {
-    let node = Node::insert(root, image_info.width() as i32, image_info.height() as i32);
+fn add_image(root: &mut Box<Node>, image_info: &image::DynamicImage, atlas_pixels: &mut [u8], atlas_width: u32) -> Option<ImageRect> {
+    let node = Node::insert(root, image_info.width(), image_info.height());
 
     if let Some(n) = node {
 
@@ -50,7 +50,7 @@ fn add_image(root: &mut Box<Node>, image_info: &image::DynamicImage, atlas_pixel
     return None;
 }
 
-fn write_image(image_pixels: &[u8], rect: ImageRect, atlas_pixels: &mut [u8], atlas_width: i32) {
+fn write_image(image_pixels: &[u8], rect: ImageRect, atlas_pixels: &mut [u8], atlas_width: u32) {
     let (atlas_prefix, atlas_middle, atlas_suffix) = unsafe { atlas_pixels.align_to_mut::<u32>() };
     let (image_prefix, image_middle, image_suffix) = unsafe { image_pixels.align_to::<u32>() };
 
@@ -73,10 +73,10 @@ fn write_image(image_pixels: &[u8], rect: ImageRect, atlas_pixels: &mut [u8], at
 
 #[derive(Copy, Clone)]
 struct ImageRect {
-    pub x: i32,
-    pub y: i32,
-    pub width: i32,
-    pub height: i32,
+    pub x: u32,
+    pub y: u32,
+    pub width: u32,
+    pub height: u32,
 }
 
 struct Node {
@@ -87,7 +87,7 @@ struct Node {
 }
 
 impl Node {
-    pub fn new(x: i32, y: i32, width: i32, height: i32) -> Box<Self> {
+    pub fn new(x: u32, y: u32, width: u32, height: u32) -> Box<Self> {
         Box::new(Self {
             rect: ImageRect { x, y, width, height },
             left: None,
@@ -96,7 +96,7 @@ impl Node {
         })
     }
 
-    pub fn insert(n: &mut Box<Node>, width: i32, height: i32) -> Option<&Box<Node>>{
+    pub fn insert(n: &mut Box<Node>, width: u32, height: u32) -> Option<&Box<Node>>{
         // Se nao e folha
         if n.left.is_some() && n.right.is_some() {
             let node = Self::insert(n.left.as_mut().unwrap(), width, height);

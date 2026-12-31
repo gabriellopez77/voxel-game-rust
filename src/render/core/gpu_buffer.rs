@@ -44,7 +44,7 @@ impl BitOr for BufferFlags {
 }
 
 #[derive(Clone)]
-pub struct RawBuffer {
+pub struct GpuBuffer {
     pub usage: vk::BufferUsageFlags,
     pub flags: BufferFlags,
     pub size: usize,
@@ -61,7 +61,7 @@ pub struct RawBuffer {
     device_address: [vk::DeviceAddress; vkutl::FRAMES_COUNT],
 }
 
-impl RawBuffer {
+impl GpuBuffer {
     pub fn new() -> Self {
         Self {
             usage: vk::BufferUsageFlags::empty(),
@@ -165,7 +165,7 @@ impl RawBuffer {
 
 
                     unsafe {
-                        app.ash_device.cmd_pipeline_barrier(app.get_transfer_cmd(),
+                        app.ash.device.cmd_pipeline_barrier(app.get_transfer_cmd(),
                             vk::PipelineStageFlags::TRANSFER,
                             vk::PipelineStageFlags::BOTTOM_OF_PIPE,
                             vk::DependencyFlags::empty(),
@@ -187,7 +187,7 @@ impl RawBuffer {
                 let device_address_info = vk::BufferDeviceAddressInfo::default()
                     .buffer(self.buffers[i]);
 
-                self.device_address[i] = unsafe { app.ash_device.get_buffer_device_address(&device_address_info) };
+                self.device_address[i] = unsafe { app.ash.device.get_buffer_device_address(&device_address_info) };
 
                 // if not DUPLICATE then we use only first buffer
                 if flags.contains(BufferFlags::ONCE) { break }
@@ -206,7 +206,7 @@ impl RawBuffer {
 
         // if ONCE we do not update the buffer again, then, dealloc staging buffer range
         if self.flags.contains(BufferFlags::ONCE) {
-            app.dealloc_staging_buffer_range(&mut self.staging_buffer_ranges[0]);
+            app.resources_destroyer.dealloc_staging_buffer_range(&mut self.staging_buffer_ranges[0]);
         }
     }
 
@@ -217,7 +217,7 @@ impl RawBuffer {
         // unmap and dealloc staging buffer range
         if self.flags.contains(BufferFlags::VRAM) && !self.flags.contains(BufferFlags::ONCE) && !self.flags.contains(BufferFlags::RARE_UPDATE) {
             for i in 0..vkutl::FRAMES_COUNT {
-                app.dealloc_staging_buffer_range(&mut self.staging_buffer_ranges[i]);
+                app.resources_destroyer.dealloc_staging_buffer_range(&mut self.staging_buffer_ranges[i]);
             }
         }
 

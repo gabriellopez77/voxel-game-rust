@@ -3,7 +3,9 @@ use std::ops::Deref;
 
 use crate::{
     math::Vec3i, world::{
-        blocks::{BlockBehaviors, BlockIdState, BlockProperties, block_behaviors::BlockBehaviorsState, block_registry}, chunk::chunk_data::{
+        blocks::{BlockBehaviors, BlockProperties, block_behaviors::BlockBehaviorsState},
+        items::ItemIdState,
+        chunk::chunk_data::{
             ChunkDataContent,
             ChunkDataFlags,
             ChunkDataSharedContent,
@@ -32,7 +34,7 @@ where T: Deref<Target = ChunkDataSharedContent> {
         self.get_shared_content().get_block_properties(chunk_block)
     }
 
-    fn get_block_id_state(&'a self, chunk_block: Vec3i) -> BlockIdState {
+    fn get_block_id_state(&'a self, chunk_block: Vec3i) -> ItemIdState {
         self.get_shared_content().get_block_id_state(chunk_block)
     }
 

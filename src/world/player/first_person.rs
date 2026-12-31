@@ -1,11 +1,10 @@
-use std::{cell::RefCell, rc::Rc, sync::Arc};
+use std::{cell::RefCell, rc::Rc};
 
 use crate::{
     math::{InterporlatedTransform, Matrix4, Transform, Vec2, Vec3, math},
     render::{GlobalRenderer, Material, Mesh},
     resources::{
         AnimationFrame,
-        ItemBlockModel,
         ResourcesManager,
         animation_frame::{
             AnimationRunMode,
@@ -13,8 +12,9 @@ use crate::{
         },
     },
     world::{
-        blocks::{BlockIdState, block_registry},
-        player::{ItemStack, player_inventory::ItemType},
+        blocks::block_registry,
+        items::ItemIdState,
+        player::ItemStack,
         world::WorldTickArgs,
     }
 };
@@ -23,8 +23,8 @@ use crate::{
 pub struct FirstPerson {
     light_levels: u8,
 
-    item_model_info: Option<(BlockIdState, Rc<RefCell<Mesh>>)>,
-    hand_model_info: Option<(Arc<ItemBlockModel>, Rc<RefCell<Mesh>>)>,
+    item_model_info: Option<(ItemIdState, Rc<RefCell<Mesh>>)>,
+    hand_model_info: Option<Rc<RefCell<Mesh>>>,
 
     material: Option<Rc<RefCell<Material>>>,
 
@@ -41,7 +41,7 @@ pub struct FirstPerson {
     camera_translate: Vec3,
     //idle_translate: Vec3,
 
-    last_item: ItemType,
+    last_item_info: (ItemIdState, bool),
 
     //pub hand_transform_test: Transform,
     //pub item_transform_test: Transform,
@@ -71,7 +71,7 @@ impl FirstPerson {
             camera_translate: Vec3::ZERO,
             //idle_translate: Vec3::ZERO,
 
-            last_item: ItemType::Item(0),
+            last_item_info: (ItemIdState::AIR, false),
 
             //hand_transform_test: Transform { position: Vec3::new(0.175, -0.42, -0.35), rotation: Vec3::new(110.0, 0.0, 0.0), scale: Vec3::from1(0.35) },
             //item_transform_test: Transform { position: Vec3::new(-0.13, 0.05, -0.45), rotation: Vec3::new(-90.0, 0.0, 0.0), scale: Vec3::from1(0.5) },
@@ -81,11 +81,11 @@ impl FirstPerson {
     pub fn start(&mut self, global_renderer: &mut GlobalRenderer, resources: &mut ResourcesManager) {
         self.swap_down_anim.start(1, vec![
             (0, None, None, Some(Vec3::ZERO)),
-            (5, None, None, Some(Vec3::new(-90.0, 0.0, 0.0))),
+            (4, None, None, Some(Vec3::new(-90.0, 0.0, 0.0))),
         ]);
         self.swap_up_anim.start(1, vec![
             (0, None, None, Some(Vec3::new(-90.0, 0.0, 0.0))),
-            (5, None, None, Some(Vec3::ZERO)),
+            (4, None, None, Some(Vec3::ZERO)),
         ]);
 
         self.interact_anim.start(4, vec![
@@ -109,12 +109,12 @@ impl FirstPerson {
         self.material = Some(material);
 
         let hand_model = resources.models_manager.get_hand_model();
-        self.hand_model_info = Some((hand_model.clone(), resources.models_manager.get_hand_model().get_mesh().1));
+        self.hand_model_info = Some(hand_model.get_mesh());
     }
 
-    pub fn update(&mut self,
+    pub fn tick(&mut self,
         args: &mut WorldTickArgs,
-        hand_item: ItemStack,
+        hand_item: &ItemStack,
         action: bool,
         walking: bool,
         player_vel: Vec3,
@@ -127,23 +127,20 @@ impl FirstPerson {
         let mut swap_up_anim_transform = Transform::new();
         let mut interact_anim_transform = Transform::new();
 
-        let new_item = hand_item.get_item_type().unwrap_or(ItemType::Item(0));
+        let item_info = if let Some(item) = hand_item.get_item() {
+            (item.id_state, item.is_block)
+        } else { (ItemIdState::AIR, false) };
 
-        if self.last_item != new_item {
+        if self.last_item_info != item_info {
             self.swap_down_anim.play();
         }
-        self.last_item = new_item;
+        self.last_item_info = item_info;
 
 
         if let Some((result, status)) = self.swap_down_anim.update() {
             if status == AnimationStatus::Finished {
-                if let Some((item, _)) = hand_item.get_as_block() {
-                    let item_model = item.get_default_model();
-
-                    self.item_model_info = Some((
-                        BlockIdState::new(item.get_properties().id, item.get_default_state()),
-                        item_model.get_mesh().1
-                    ));
+                if let Some(item) = hand_item.get_item() {
+                    self.item_model_info = Some((item.id_state, item.model.get_mesh()));
                 }
                 else {
                     self.item_model_info = None;
@@ -273,7 +270,7 @@ impl FirstPerson {
     pub fn draw(&mut self, tick_alpha: f32, global_renderer: &mut GlobalRenderer) {
         let light_levels = self.light_levels as u32;
 
-        if let Some((_, mesh)) = &self.hand_model_info {
+        if let Some(mesh) = &self.hand_model_info {
             let material = self.material.as_mut().unwrap();
 
             let hand_mat = self.hand_transform.get_transform(tick_alpha).to_matrix();

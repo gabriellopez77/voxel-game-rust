@@ -4,7 +4,6 @@ use crate::{
         Aabb,
         blocks::{
             BlockBehaviors,
-            BlockIdState,
             BlockProperties,
             BlockTypes,
             block_behaviors::BlockBehaviorsState
@@ -48,13 +47,13 @@ impl ItemCreation for SnowLayer {
 
     fn new(args: &mut ItemCreationArgs) -> Self {
         let mut properties = BlockProperties::new(args);
-        args.inventory.register_block(BlockIdState::new(properties.id, 0));
+        args.inventory.register_creative_item(properties.base_properties);
 
         properties.can_replace = true;
         properties.light_filter = 0;
 
         Self {
-            properties: properties,
+            properties,
         }
     }
 }

@@ -5,7 +5,7 @@ use parking_lot::{RwLock, RwLockReadGuard, RwLockWriteGuard};
 use crate::{
     math::Vec3i,
     world::{
-        blocks::{BlockIdState},
+        items::ItemIdState,
         chunk::{
             chunk_data::{
                 ChunkDataReadBehavior,
@@ -14,7 +14,7 @@ use crate::{
             },
             Chunk,
         },
-        light_engine::{LightSectionLevel, LightType},
+        light_engine::LightType,
     }
 };
 
@@ -71,7 +71,7 @@ impl ChunkData {
                 blocks_states: [0; Chunk::CHUNK_DATA_SIZE],
                 light_levels: [0; Chunk::CHUNK_DATA_SIZE],
 
-                light_sections: [LightSectionLevel::Two; Chunk::SUB_CHUNK_COUNT],
+                //light_sections: [LightSectionLevel::Two; Chunk::SUB_CHUNK_COUNT],
             }),
         }
     }
@@ -93,11 +93,11 @@ impl ChunkData {
     pub fn turn_off_flag(&self, flag: ChunkDataFlags) { self.content.flags.fetch_and(!flag.0, Ordering::Relaxed); }
 
     // change the block in chunk_block by the id_state and return the old block
-    pub fn change_block(&self, chunk_block: Vec3i, id_state: BlockIdState) -> BlockIdState {
+    pub fn change_block(&self, chunk_block: Vec3i, id_state: ItemIdState) -> ItemIdState {
         self.shared_content.write().change_block(chunk_block, id_state, &self.content)
     }
 
-    pub fn set_block(&self, chunk_block: Vec3i, id_state: BlockIdState) {
+    pub fn set_block(&self, chunk_block: Vec3i, id_state: ItemIdState) {
         self.shared_content.write().set_block(chunk_block, id_state, &self.content);
     }
 
@@ -135,11 +135,11 @@ impl<'a> InternalReadBehavior<'a, &'a ChunkDataSharedContent> for ChunkDataWrite
 impl<'a> ChunkDataReadBehavior<'a, &'a ChunkDataSharedContent> for ChunkDataWriteGuard<'a> {}
 
 impl<'a> ChunkDataWriteGuard<'a> {
-    pub fn change_block(&mut self, chunk_block: Vec3i, id_state: BlockIdState) -> BlockIdState {
+    pub fn change_block(&mut self, chunk_block: Vec3i, id_state: ItemIdState) -> ItemIdState {
         self.shared_content_lock.change_block(chunk_block, id_state, &self.content)
     }
 
-    pub fn set_block(&mut self, chunk_block: Vec3i, id_state: BlockIdState) {
+    pub fn set_block(&mut self, chunk_block: Vec3i, id_state: ItemIdState) {
         self.shared_content_lock.set_block(chunk_block, id_state, &self.content);
     }
 

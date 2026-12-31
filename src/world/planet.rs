@@ -5,12 +5,13 @@ use crate::{
     render::ChunksRenderer,
     world::{
         Aabb, ChunksManager,
-        blocks::{BlockIdState, BlockProperties, block_behaviors::PlaceBlockArgs, block_registry},
+        blocks::{BlockProperties, block_behaviors::PlaceBlockArgs, block_registry},
+        items::ItemIdState,
         chunk::{
             Chunk, ChunkGetter, NeighborsChunksGetter,
             chunk_data::{ChunkDataFlags, ChunkDataReadBehavior},
         },
-        entities::{EntitiesManager, ItemDrop},
+        entities::{EntitiesManager, ecs},
         light_engine,
         particles::{ParticlesManager, ParticlesSpawnArgs},
         player::Camera,
@@ -22,7 +23,7 @@ pub struct BlockIteraterInfo {
     pub global_block: Vec3,
     pub chunk_block: Vec3i,
     pub chunk: Arc<Chunk>,
-    pub id_state: BlockIdState,
+    pub id_state: ItemIdState,
 }
 
 pub struct Planet {
@@ -73,7 +74,7 @@ impl Planet {
         self.chunks_manager.draw_chunks(dt, camera,chunks_renderer);
     }
 
-    pub fn place_block(&self, chunk: &Chunk, chunk_block: Vec3i, id_state: BlockIdState, args: PlaceBlockArgs) {
+    pub fn place_block(&self, chunk: &Chunk, chunk_block: Vec3i, id_state: ItemIdState, args: PlaceBlockArgs) {
         let id_state = block_registry::get().get(id_state).place_block(&args);
 
         let old_block = block_registry::get().get_properties(chunk.data.change_block(chunk_block, id_state));
@@ -87,13 +88,13 @@ impl Planet {
         particles_manager: &mut ParticlesManager,
         entities_manager: &mut EntitiesManager
     ) {
-        let old_block = chunk.data.change_block(chunk_block, BlockIdState::AIR);
+        let old_block = chunk.data.change_block(chunk_block, ItemIdState::AIR);
 
         self.change_block_logic(
             chunk,
             chunk_block,
             block_registry::get().get_properties(old_block),
-            block_registry::get().get_properties(BlockIdState::AIR)
+            block_registry::get().get_properties(ItemIdState::AIR)
         );
 
         particles_manager.spawn(ParticlesSpawnArgs::BlockDestroy(
@@ -101,10 +102,14 @@ impl Planet {
             (chunk.position * Chunk::CHUNK_SIZE + chunk_block).as_vec3()
         ));
 
-        //for i in 0..10_000 {
-
-        entities_manager.add_entity(ItemDrop::new_from_block_break(chunk.visual_position + chunk_block.as_vec3(), old_block));
-        //}
+        //for i in 0..1000 {
+            let item_drop = ecs::components::ItemDrop::new_from_block_break(
+                &mut entities_manager.ecs_world,
+                chunk.visual_position + chunk_block.as_vec3(),
+                old_block
+            );
+            entities_manager.add_entity(item_drop);
+            //}
     }
 
     pub fn get_blocks_hitboxes(&self, aabb: &Aabb, vec: &mut Vec<Aabb>) {
@@ -119,7 +124,7 @@ impl Planet {
 
     pub fn iterate_over_blocks_cube(&self,
         aabb: &Aabb,
-        mut func: impl FnMut(&mut bool, i32, i32, i32, BlockIdState)
+        mut func: impl FnMut(&mut bool, i32, i32, i32, ItemIdState)
     ) {
         let x0 = aabb.x0.floor() as i32;
         let y0 = aabb.y0.floor() as i32;
@@ -244,10 +249,10 @@ impl Planet {
         }
     }
 
-    pub fn load_chunks(&mut self, player_pos: Vec3, entities_manager: &mut EntitiesManager) {
+    pub fn load_chunks(&mut self, player_pos: Vec3) {
         let chunk_pos = math::get_chunk_pos(player_pos);
 
-        self.chunks_manager.load_chunks(chunk_pos, entities_manager);
+        self.chunks_manager.load_chunks(chunk_pos);
     }
 
     fn change_block_logic(&self,

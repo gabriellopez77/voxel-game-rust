@@ -35,6 +35,7 @@ pub struct ChunksManager {
     last_player_chunk: Vec3i,
     update_change_chunk_logic: bool,
     need_ordering_chunks: bool,
+    is_loading_stage: bool,
 
     pub chunks_gen_worker: ThreadWorkerValue<Arc<Chunk>, 4>,
     pub chunks_background_worker: ThreadWorker<1>,
@@ -59,6 +60,7 @@ impl ChunksManager {
             last_player_chunk: Vec3i::ZERO,
             update_change_chunk_logic: true,
             need_ordering_chunks: true,
+            is_loading_stage: false,
 
             chunks_gen_worker: ThreadWorkerValue::new(),
             chunks_background_worker: ThreadWorker::new(),
@@ -79,6 +81,14 @@ impl ChunksManager {
         }
 
         return None;
+    }
+
+    pub fn get_load_chunks_factor(&self) -> f32 {
+        if self.is_loading_stage {
+            return self.chunks.read().len() as f32 / self.pendings_chunks_count as f32
+        }
+
+        return 1.0;
     }
 
     pub fn get_ordered_chunks_list(&self) -> &Vec<Arc<Chunk>> { &self.ordered_chunks }
@@ -155,12 +165,16 @@ impl ChunksManager {
         self.dispose_chunks_renderers_list.clear();
     }
 
-    pub fn load_chunks(&mut self, player_chunk_pos: Vec3i, entities_manager: &mut EntitiesManager) {
-        self.change_chunk_logic(player_chunk_pos, entities_manager);
+    pub fn load_chunks(&mut self, player_chunk_pos: Vec3i) {
+        self.update_around_chunks(player_chunk_pos);
+
+        self.is_loading_stage = true;
     }
 
     pub fn process_load_chunks(&mut self) {
         self.process_chunks_gen();
+
+        self.is_loading_stage = !(self.chunks.read().len() == self.pendings_chunks_count as usize);
     }
 
     fn change_chunk_logic(&mut self, player_chunk_pos: Vec3i, entities_manager: &mut EntitiesManager) {
@@ -172,7 +186,6 @@ impl ChunksManager {
 
 
         // add distant chunks to remove list
-        //let now = std::time::Instant::now();
         for (pos, ch) in &*self.chunks.read() {
             let distance = math::get_chunk_distance(player_chunk_pos, *pos);
 
@@ -183,14 +196,18 @@ impl ChunksManager {
                 self.ordered_chunks.push(ch.clone());
             }
         }
-        //println!("remove distance chunks: {}", now.elapsed().as_micros());
 
-        //let now = std::time::Instant::now();
         self.process_remove_chunks_list(entities_manager);
-        //println!("process remove chunks: {}", now.elapsed().as_micros());
 
 
         //let now = std::time::Instant::now();
+
+        self.update_around_chunks(player_chunk_pos);
+
+        self.process_add_chunks_list();
+    }
+
+    fn update_around_chunks(&mut self, player_chunk_pos: Vec3i) {
         let chunks = self.chunks.read();
 
         let start = player_chunk_pos - self.render_distance;
@@ -235,13 +252,6 @@ impl ChunksManager {
             self.add_chunks_list.push((new_chunk_pos, None));
         }
         }
-
-        //println!("create new chunks: {}", now.elapsed().as_micros());
-        std::mem::drop(chunks);
-
-        //let now = std::time::Instant::now();
-        self.process_add_chunks_list();
-        //println!("process add chunks: {}", now.elapsed().as_micros());
     }
 
     fn process_chunks_gen(&mut self) {

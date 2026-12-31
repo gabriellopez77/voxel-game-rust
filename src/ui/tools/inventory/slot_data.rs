@@ -2,19 +2,15 @@ use std::fmt::Write;
 use std::rc::Rc;
 
 use crate::{
-    math::Vec2,
-    render::UiRenderer,
-    resources::FontInfo,
-    ui::tools::{
+    math::{Color3b, Vec2}, render::UiRenderer, resources::FontInfo, ui::tools::{
         Sprite,
         Text,
         UiElement,
         text::TextInfos
-    },
-    world::player::{
+    }, world::{blocks::block_registry, player::{
         PlayerInventory,
         player_inventory::SlotType
-    },
+    }},
 };
 
 
@@ -49,6 +45,16 @@ impl UiElement for SlotData {
 
         self.icon.set_size(16.0, 16.0);
     }
+
+    fn draw(&mut self, renderer: &mut UiRenderer) {
+        if !self.visible { return }
+
+        self.icon.draw(renderer);
+
+        if self.count_text_visible {
+            self.count_text.draw(renderer);
+        }
+    }
 }
 
 impl SlotData {
@@ -74,40 +80,45 @@ impl SlotData {
         self.slot_type = slot_type;
 
         self.count_text.set_info(TextInfos::Font(text_font));
+        self.count_text.set_info(TextInfos::Background(Color3b::new(0, 0, 0)));
     }
 
     pub fn update(&mut self, inventory: &PlayerInventory) {
-        let slot = inventory.get_slot(self.slot_index, self.slot_type);
+        self.visible = false;
 
-        if slot.is_empty() {
-            self.visible = false;
-            return;
+        if self.slot_type ==  SlotType::Creative {
+            self.visible = true;
+            let item = inventory.get_creative_item(self.slot_index);
+
+            self.icon.set_texture_from_coords(&item.model.icon_coords);
         }
 
-        self.visible = true;
-        self.count_text_visible = slot.get_count() > 1;
+        let (item, count) = match self.slot_type {
+            SlotType::Inventory => {
+                let slot = inventory.get_inventory_slot(self.slot_index);
 
-        // avoids update text chars mesh in every frame
-        if self.last_count != slot.get_count() && self.count_text_visible {
-            self.count_text.set_text_string(|text| write!(text, "{}", slot.get_count()));
-            self.count_text.set_posv(self.icon.get_final());
-        }
+                (slot.get_item(), slot.get_count())
+            }
+            SlotType::Creative => (Some(inventory.get_creative_item(self.slot_index)), 1),
+            SlotType::FlyingItem => {
+                let slot = inventory.get_flying_slot();
 
+                (slot.get_item(), slot.get_count())
+            }
+        };
 
-        let (behaviors, id_state) = slot.get_as_block().unwrap();
+        if let Some(item) = item {
+            self.visible = true;
+            self.count_text_visible = count > 1;
 
-        self.icon.set_texture_from_coords(&behaviors.get_icon(id_state.state));
+            // avoids update text chars mesh in every frame
+            if self.last_count != count && self.count_text_visible {
+                self.count_text.set_text_string(|text| write!(text, "{}", count));
+                self.count_text.set_posv(self.icon.get_final() - self.count_text.get_size());
+            }
 
-        self.last_count = slot.get_count();
-    }
-
-    pub fn draw(&mut self, renderer: &mut UiRenderer) {
-        if !self.visible { return }
-
-        self.icon.draw(renderer);
-
-        if self.count_text_visible {
-            self.count_text.draw(renderer);
+            self.icon.set_texture_from_coords(&item.model.icon_coords);
+            self.last_count = count;
         }
     }
 }

@@ -11,7 +11,7 @@ use crate::ui::ui_manager::ScreensId;
 pub trait ScreenBase {
     fn start(&mut self, args: &ScreenStartArgs);
     fn update(&mut self, args: &mut ScreenUpdateArgs);
-    fn draw(&mut self, renderer: &mut UiRenderer);
+    fn draw(&mut self, args: &mut ScreenDrawArgs);
     fn resize(&mut self, args: &ScreenResizeArgs);
 }
 
@@ -53,6 +53,15 @@ pub struct ScreenUpdateArgs<'a> {
     pub game: &'a mut Game,
     pub inputs: &'a Inputs,
     pub ui_common: &'a mut UiCommon,
+}
+
+pub struct ScreenDrawArgs<'a> {
+    pub screen_size: Vec2,
+    pub screen_center: Vec2,
+
+    pub resources: &'a ResourcesManager,
+    pub game: &'a Game,
+    pub renderer: &'a mut UiRenderer,
 }
 
 pub struct ScreenResizeArgs<'a> {

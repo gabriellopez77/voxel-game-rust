@@ -2,16 +2,17 @@ use std::{cell::RefCell, collections::HashMap, rc::Rc};
 use serde::Deserialize;
 
 use crate::{
-    math::{Matrix4, Transform, Vec2, Vec3, Vec4}, render::{
+    math::{Matrix4, Transform, Vec2, Vec3, Vec4},
+    render::{
         Mesh, Texture, vertices_data::BlockItemVertices
-    }, resources::{ModelsManager, TexCoords},
+    },
+    resources::{ModelsManager, TexCoords},
 };
-
 
 const SCALE: f32 = 1.0 / 16.0;
 const TEXTURE_NORMALIZE_FACTOR: f32 = 16.0;
 
-const ERROR_MODEL: &'static str =
+const ERROR_MODEL: &str =
 "{
     \"textures\": {
     \"0\": \"blocks/error_404\"
@@ -83,7 +84,7 @@ pub struct ItemBlockModel {
 
     pub display_info: ItemDisplayInfo,
 
-    pub mesh: (Vec3, Rc<RefCell<Mesh>>),
+    pub mesh: Rc<RefCell<Mesh>>,
 }
 
 impl Default for ItemBlockModel {
@@ -104,12 +105,14 @@ impl Default for ItemBlockModel {
 
             display_info: ItemDisplayInfo::default(),
 
-            mesh: (Vec3::from1(16.0) * SCALE, Rc::new(RefCell::new(Mesh::new()))),
+            mesh: Rc::new(RefCell::new(Mesh::new())),
         }
     }
 }
 
 impl ItemBlockModel {
+    pub const UNIT_SIZE: f32 = SCALE;
+
     pub fn new_model(
         models_path: &str,
         path: &str,
@@ -126,8 +129,8 @@ impl ItemBlockModel {
         return match instance.read(models_path, &file_content, texture, display_presets) {
             Ok(()) => {
                 // if mesh is not set, then that model does not have a 3d shape, then create a mesh from the model
-                if instance.mesh.1.borrow().get_index_count() == 0 {
-                    *instance.mesh.1.borrow_mut() = ModelsManager::create_mesh_from_item_block_model(&instance);
+                if instance.mesh.borrow().get_index_count() == 0 {
+                    *instance.mesh.borrow_mut() = ModelsManager::create_mesh_from_item_block_model(&instance);
                 }
 
                 Ok(instance)
@@ -157,8 +160,8 @@ impl ItemBlockModel {
 
                 if let Ok(item_model) = item_model {
                     // if mesh is not set, then that model does not have a 3d shape, then create a mesh from the model
-                    if item_model.mesh.1.borrow().get_index_count() == 0 {
-                        *instance.mesh.1.borrow_mut() = ModelsManager::create_mesh_from_item_block_model(&item_model);
+                    if item_model.mesh.borrow().get_index_count() == 0 {
+                        *instance.mesh.borrow_mut() = ModelsManager::create_mesh_from_item_block_model(&item_model);
                     }
                     else {
                         instance.mesh = item_model.mesh.clone();
@@ -167,7 +170,7 @@ impl ItemBlockModel {
                     instance.display_info = item_model.display_info;
                 }
                 else {
-                    *instance.mesh.1.borrow_mut() = ModelsManager::create_mesh_from_item_block_model(&instance);
+                    *instance.mesh.borrow_mut() = ModelsManager::create_mesh_from_item_block_model(&instance);
                 }
 
                 Ok(instance)
@@ -181,7 +184,7 @@ impl ItemBlockModel {
 
         return match instance.read("", &ERROR_MODEL, texture, display_presets) {
             Ok(()) => {
-                *instance.mesh.1.borrow_mut() = ModelsManager::create_mesh_from_item_block_model(&instance);
+                *instance.mesh.borrow_mut() = ModelsManager::create_mesh_from_item_block_model(&instance);
 
                 instance
             },
@@ -189,7 +192,7 @@ impl ItemBlockModel {
         }
     }
 
-    pub fn get_mesh(&self) -> (Vec3, Rc<RefCell<Mesh>>) {
+    pub fn get_mesh(&self) -> Rc<RefCell<Mesh>> {
         self.mesh.clone()
     }
 
@@ -291,15 +294,14 @@ impl ItemBlockModel {
                 let error_coords = TexCoords::DEFAULT;
                 let tex_coords = used_textures.get("#layer0").unwrap_or(&error_coords).denormalized();
 
-                let (scale, mesh) = ModelsManager::create_shape_from_texture(texture,
+                let mesh = ModelsManager::create_shape_from_texture(texture,
                     tex_coords.minx as u32,
                     tex_coords.miny as u32,
                     tex_coords.get_size().x as u32,
                     tex_coords.get_size().y as u32
                 );
 
-                self.mesh.0 = scale;
-                *self.mesh.1.borrow_mut() = mesh;
+                *self.mesh.borrow_mut() = mesh;
             }
             else {
                 let parent_path = format!(r"{models_path}\{parent_name}.json");
@@ -397,10 +399,10 @@ impl ItemBlockModel {
                     );
                 }
 
-                vertices.push(BlockItemVertices { vertices: vert1, normal: normal, uv: tex1, shade });
-                vertices.push(BlockItemVertices { vertices: vert2, normal: normal, uv: tex2, shade });
-                vertices.push(BlockItemVertices { vertices: vert3, normal: normal, uv: tex3, shade });
-                vertices.push(BlockItemVertices { vertices: vert4, normal: normal, uv: tex4, shade });
+                vertices.push(BlockItemVertices { vertices: vert1, normal, uv: tex1, shade });
+                vertices.push(BlockItemVertices { vertices: vert2, normal, uv: tex2, shade });
+                vertices.push(BlockItemVertices { vertices: vert3, normal, uv: tex3, shade });
+                vertices.push(BlockItemVertices { vertices: vert4, normal, uv: tex4, shade });
             }
 
             if let Some(face) = element.faces.get("down") && size.x != 0.0 && size.z != 0.0 {
@@ -422,10 +424,10 @@ impl ItemBlockModel {
                     );
                 }
 
-                vertices.push(BlockItemVertices { vertices: vert1, normal: normal, uv: tex1, shade });
-                vertices.push(BlockItemVertices { vertices: vert2, normal: normal, uv: tex2, shade });
-                vertices.push(BlockItemVertices { vertices: vert3, normal: normal, uv: tex3, shade });
-                vertices.push(BlockItemVertices { vertices: vert4, normal: normal, uv: tex4, shade });
+                vertices.push(BlockItemVertices { vertices: vert1, normal, uv: tex1, shade });
+                vertices.push(BlockItemVertices { vertices: vert2, normal, uv: tex2, shade });
+                vertices.push(BlockItemVertices { vertices: vert3, normal, uv: tex3, shade });
+                vertices.push(BlockItemVertices { vertices: vert4, normal, uv: tex4, shade });
             }
 
             if let Some(face) = element.faces.get("north") && size.y != 0.0 && size.x != 0.0 {
@@ -447,10 +449,10 @@ impl ItemBlockModel {
                     );
                 }
 
-                vertices.push(BlockItemVertices { vertices: vert1, normal: normal, uv: tex1, shade });
-                vertices.push(BlockItemVertices { vertices: vert2, normal: normal, uv: tex2, shade });
-                vertices.push(BlockItemVertices { vertices: vert3, normal: normal, uv: tex3, shade });
-                vertices.push(BlockItemVertices { vertices: vert4, normal: normal, uv: tex4, shade });
+                vertices.push(BlockItemVertices { vertices: vert1, normal, uv: tex1, shade });
+                vertices.push(BlockItemVertices { vertices: vert2, normal, uv: tex2, shade });
+                vertices.push(BlockItemVertices { vertices: vert3, normal, uv: tex3, shade });
+                vertices.push(BlockItemVertices { vertices: vert4, normal, uv: tex4, shade });
             }
 
             if let Some(face) = element.faces.get("south") && size.y != 0.0 && size.x != 0.0 {
@@ -472,10 +474,10 @@ impl ItemBlockModel {
                     );
                 }
 
-                vertices.push(BlockItemVertices { vertices: vert1, normal: normal, uv: tex1, shade });
-                vertices.push(BlockItemVertices { vertices: vert2, normal: normal, uv: tex2, shade });
-                vertices.push(BlockItemVertices { vertices: vert3, normal: normal, uv: tex3, shade });
-                vertices.push(BlockItemVertices { vertices: vert4, normal: normal, uv: tex4, shade });
+                vertices.push(BlockItemVertices { vertices: vert1, normal, uv: tex1, shade });
+                vertices.push(BlockItemVertices { vertices: vert2, normal, uv: tex2, shade });
+                vertices.push(BlockItemVertices { vertices: vert3, normal, uv: tex3, shade });
+                vertices.push(BlockItemVertices { vertices: vert4, normal, uv: tex4, shade });
             }
 
             if let Some(face) = element.faces.get("west") && size.y != 0.0 && size.z != 0.0 {
@@ -497,10 +499,10 @@ impl ItemBlockModel {
                     );
                 }
 
-                vertices.push(BlockItemVertices { vertices: vert1, normal: normal, uv: tex1, shade });
-                vertices.push(BlockItemVertices { vertices: vert2, normal: normal, uv: tex2, shade });
-                vertices.push(BlockItemVertices { vertices: vert3, normal: normal, uv: tex3, shade });
-                vertices.push(BlockItemVertices { vertices: vert4, normal: normal, uv: tex4, shade });
+                vertices.push(BlockItemVertices { vertices: vert1, normal, uv: tex1, shade });
+                vertices.push(BlockItemVertices { vertices: vert2, normal, uv: tex2, shade });
+                vertices.push(BlockItemVertices { vertices: vert3, normal, uv: tex3, shade });
+                vertices.push(BlockItemVertices { vertices: vert4, normal, uv: tex4, shade });
             }
 
             if let Some(face) = element.faces.get("east") && size.y != 0.0 && size.z != 0.0 {
@@ -522,10 +524,10 @@ impl ItemBlockModel {
                     );
                 }
 
-                vertices.push(BlockItemVertices { vertices: vert1, normal: normal, uv: tex1, shade });
-                vertices.push(BlockItemVertices { vertices: vert2, normal: normal, uv: tex2, shade });
-                vertices.push(BlockItemVertices { vertices: vert3, normal: normal, uv: tex3, shade });
-                vertices.push(BlockItemVertices { vertices: vert4, normal: normal, uv: tex4, shade });
+                vertices.push(BlockItemVertices { vertices: vert1, normal, uv: tex1, shade });
+                vertices.push(BlockItemVertices { vertices: vert2, normal, uv: tex2, shade });
+                vertices.push(BlockItemVertices { vertices: vert3, normal, uv: tex3, shade });
+                vertices.push(BlockItemVertices { vertices: vert4, normal, uv: tex4, shade });
             }
         }
     }

@@ -2,6 +2,7 @@
 use std::sync::Arc;
 use parking_lot::RwLock;
 
+use crate::world::entities::EntityProperties;
 use crate::{
    game::Directions,
    math::{self, Vec3, Vec3i},
@@ -24,7 +25,7 @@ use crate::{
            },
            neighbors_chunks_data_getter::NeighborsChunksData,
        },
-       entities::{EntitiesManager, EntityBase},
+       entities::EntitiesManager,
        light_engine::LightType, player::Camera, world_gen::WorldGen,
    }
 };
@@ -34,7 +35,7 @@ pub struct SingleThreadContent {
     pub renderer: ChunkMesh,
     pub inside_frustum: bool,
 
-    pub entities: Vec<Box<dyn EntityBase>>,
+    pub entities: Vec<EntityProperties>,
 }
 
 pub struct Chunk {
@@ -107,6 +108,10 @@ impl Chunk {
         content.renderer.draw(dt, renderer);
     }
 
+    pub fn add_entity(&self, entity: EntityProperties) {
+        self.content.borrow_mut().entities.push(entity);
+    }
+
     pub fn update_neighbors(chunk: Arc<Chunk>, chunks: &HashMap<Vec3i, Option<Arc<Chunk>>>) {
         let neighbors = NeighborsChunksGetter::new(chunks, chunk.position, true);
 
@@ -138,16 +143,16 @@ impl Chunk {
     }
 
     pub fn get_blocks_hitboxes(&self, cube: &Aabb, cubes_vec: &mut Vec<Aabb>) {
-        let x0 = cube.x0.floor() as i32;
-        let y0 = cube.y0.floor() as i32;
-        let z0 = cube.z0.floor() as i32;
-        let x1 = cube.x1.ceil() as i32;
-        let y1 = cube.y1.ceil() as i32;
-        let z1 = cube.z1.ceil() as i32;
+        let x = cube.x0.floor() as i32;
+        let y = cube.y0.floor() as i32;
+        let z = cube.z0.floor() as i32;
+        let xmax = cube.x1.ceil() as i32;
+        let ymax = cube.y1.ceil() as i32;
+        let zmax = cube.z1.ceil() as i32;
 
         cubes_vec.clear();
 
-        self.get_blocks_hitboxes_recursive(x0, y0, z0, x1, y1, z1, cubes_vec);
+        self.get_blocks_hitboxes_recursive(x, y, z, xmax, ymax, zmax, cubes_vec);
     }
 
     fn get_blocks_hitboxes_recursive(&self, x: i32, y: i32, z: i32, xmax: i32, ymax: i32, zmax: i32, cubes: &mut Vec<Aabb>) {
@@ -167,7 +172,7 @@ impl Chunk {
 
                 let id_state = self.data.get_block_id_state(chunk_block);
 
-                if let Some(ref collision_box) = block_registry::get().get(id_state).get_collision_box(id_state.state) {
+                if let Some(collision_box) = &block_registry::get().get(id_state).get_collision_box(id_state.state) {
                     cubes.push(collision_box.clone_move(x as f32, y as f32, z as f32));
                 }
             }
@@ -176,7 +181,71 @@ impl Chunk {
         }
     }
 
-    pub fn get_neighbor_chunk(&self, chunk_pos: Vec3i) -> Option<Arc<Chunk>> {
+    //pub fn process_entity_collision(&self) {
+    //    let process_collisions = |entity: &mut dyn EntityBase, chunk: &Chunk| {
+    //        if chunk.content.borrow().entities.is_empty() { return }
+
+    //        let chunk_aabb = Aabb::new(
+    //            chunk.visual_position.x,
+    //            chunk.visual_position.y,
+    //            chunk.visual_position.z,
+
+    //            chunk.visual_position.x + Self::CHUNK_SIZEF.x,
+    //            chunk.visual_position.y + Self::CHUNK_SIZEF.y,
+    //            chunk.visual_position.z + Self::CHUNK_SIZEF.z
+    //        );
+
+
+    //        if !chunk_aabb.intersects(&entity.get_collision_aabb()) { return }
+
+    //        for ch_entity in &chunk.content.borrow().entities {
+    //            if ch_entity.borrow().get_collision_aabb().intersects(&entity.get_collision_aabb()) {
+    //                entity.on_collider(&ch_entity);
+    //            }
+    //        }
+    //    };
+
+    //    let content_borrow = self.content.borrow();
+
+    //    if content_borrow.entities.is_empty() {
+    //        return
+    //    }
+
+    //    let neighbors = self.neighbors.read();
+
+    //    //let mut tt = 0;
+    //    for i1 in 0..content_borrow.entities.len() {
+    //        let mut entity_borrow = content_borrow.entities[i1].borrow_mut();
+
+    //        for i2 in (i1 + 1)..content_borrow.entities.len() {
+    //            // are the same entity
+    //            //if i1 == i2 {
+    //            //    continue;
+    //            //}
+
+    //            //tt += 1;
+    //            if !entity_borrow.get_collision_aabb().intersects(&content_borrow.entities[i2].borrow().get_collision_aabb()) {
+    //                continue;
+    //            }
+
+    //            entity_borrow.on_collider(&content_borrow.entities[i2]);
+    //        }
+
+    //        if let Some(ch) = &neighbors.north { process_collisions(&mut *entity_borrow, &ch) }
+    //        if let Some(ch) = &neighbors.south { process_collisions(&mut *entity_borrow, &ch) }
+    //        if let Some(ch) = &neighbors.west { process_collisions(&mut *entity_borrow, &ch) }
+    //        if let Some(ch) = &neighbors.east { process_collisions(&mut *entity_borrow, &ch) }
+    //        if let Some(ch) = &neighbors.southwest { process_collisions(&mut *entity_borrow, &ch) }
+    //        if let Some(ch) = &neighbors.southeast { process_collisions(&mut *entity_borrow, &ch) }
+    //        if let Some(ch) = &neighbors.northwest { process_collisions(&mut *entity_borrow, &ch) }
+    //        if let Some(ch) = &neighbors.northeast { process_collisions(&mut *entity_borrow, &ch) }
+    //    }
+
+    //    //println!("iteratios: {tt}");
+    //}
+
+
+    fn get_neighbor_chunk(&self, chunk_pos: Vec3i) -> Option<Arc<Chunk>> {
         let pos = self.position;
 
         if chunk_pos == Vec3i::new(pos.x, pos.y, pos.z + 1) { return self.neighbors.read().south.clone(); }

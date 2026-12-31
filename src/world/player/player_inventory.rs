@@ -1,6 +1,6 @@
 use std::array;
 
-use crate::world::{blocks::BlockIdState, player::ItemStack};
+use crate::world::{items::ItemBaseProperties, player::ItemStack};
 
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -10,14 +10,8 @@ pub enum SlotType {
     FlyingItem,
 }
 
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub enum ItemType {
-    Block(BlockIdState),
-    Item(u8),
-}
-
 pub struct PlayerInventory {
-    creative_inventory: Vec<ItemStack>,
+    creative_items: Vec<&'static ItemBaseProperties>,
     inventory: [ItemStack; Self::SLOTS_COUNT_TOTAL],
 
     flying_item: ItemStack,
@@ -32,7 +26,7 @@ impl PlayerInventory {
 
     pub fn new() -> Self {
         Self {
-            creative_inventory: Vec::new(),
+            creative_items: Vec::new(),
             inventory: array::from_fn(|_| ItemStack::EMPTY),
 
             flying_item: ItemStack::EMPTY,
@@ -40,6 +34,14 @@ impl PlayerInventory {
             selected_hotbar_slot: 0,
         }
     }
+
+    pub fn get_hand_slot(&self) -> &ItemStack { &self.inventory[self.selected_hotbar_slot as usize] }
+    pub fn get_hand_slot_mut(&mut self) -> &mut ItemStack { &mut self.inventory[self.selected_hotbar_slot as usize] }
+    pub fn get_creative_items_count(&self) -> usize { self.creative_items.len() }
+    pub fn get_selected_hotbar_index(&self) -> i32 { self.selected_hotbar_slot }
+    pub fn get_creative_item(&self, index: i32) -> &'static ItemBaseProperties { self.creative_items[index as usize] }
+    pub fn get_inventory_slot(&self, index: i32) -> &ItemStack { &self.inventory[index as usize] }
+    pub fn get_flying_slot(&self) -> &ItemStack { &self.flying_item }
 
     pub fn process_hotbar_scroll(&mut self, scroll: i32) {
         self.selected_hotbar_slot -= scroll;
@@ -60,7 +62,7 @@ impl PlayerInventory {
                 self.flying_item.clear();
             }
             else {
-                self.flying_item = self.get_slot(slot_index, slot_type).clone();
+                self.flying_item = ItemStack::new(self.creative_items[slot_index as usize], 10);
             }
         }
         else {
@@ -73,28 +75,7 @@ impl PlayerInventory {
     }
 
     /// used for register item in creative inventory
-    pub fn register_block(&mut self, id_state: BlockIdState) {
-        self.creative_inventory.push(ItemStack::new(ItemType::Block(id_state), 1));
-    }
-
-
-    pub fn get_slot(&self, index: i32, slot_type: SlotType) -> &ItemStack {
-        match slot_type {
-            SlotType::Inventory => &self.inventory[index as usize],
-            SlotType::Creative => &self.creative_inventory[index as usize],
-            SlotType::FlyingItem => &self.flying_item,
-        }
-    }
-
-    pub fn get_creative_items_count(&self) -> usize {
-        self.creative_inventory.len()
-    }
-
-    pub fn get_selected_hotbar_index(&self) -> i32 {
-        self.selected_hotbar_slot
-    }
-
-    pub fn get_hand_slot(&self) -> ItemStack {
-        self.inventory[self.selected_hotbar_slot as usize].clone()
+    pub fn register_creative_item(&mut self, base_properties: &'static ItemBaseProperties) {
+        self.creative_items.push(base_properties);
     }
 }

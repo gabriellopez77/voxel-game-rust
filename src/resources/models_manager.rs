@@ -6,7 +6,7 @@ use crate::{
     render::{
         Mesh,
         Texture,
-        core::raw_buffer::BufferFlags,
+        core::gpu_buffer::BufferFlags,
         vertices_data::BlockItemVertices
     },
     resources::{
@@ -209,7 +209,7 @@ impl ModelsManager {
         return mesh;
     }
 
-    pub fn create_shape_from_texture(texture: &Texture, minx: u32, miny: u32, width: u32, height: u32) -> (Vec3, Mesh) {
+    pub fn create_shape_from_texture(texture: &Texture, minx: u32, miny: u32, width: u32, height: u32) -> Mesh {
         let pixels = texture.get_data_as_color4();
         let tex_size = texture.get_size();
         let tex_sizei = tex_size.x as u32;
@@ -217,23 +217,24 @@ impl ModelsManager {
         let mut mesh = Mesh::new();
         let mut vertices: Vec<BlockItemVertices> = Vec::new();
 
+        // br: todo o modelo tem que caber em um cubo de 1x1x1
         let scale = 1.0 / Vec3::new(width as f32, height as f32, 16.0);
-
         let tex_coords = TexCoords::from_texture(&texture, false, minx as f32, miny as f32, (minx + width) as f32, (miny + height) as f32).normalized();
+        let mut offset = Vec3::new(0.0, 0.0, 7.5);
 
         // create only 1 quad for front and back face
 
         // north
-        vertices.push(BlockItemVertices { vertices: (Vec3::new(1.0, 1.0, 0.0) * Vec3::new(width as f32, height as f32, 1.0)) * scale, normal: Vec3::new(0.0, 0.0, -1.0), uv: Vec2::new(tex_coords.maxx, tex_coords.miny), shade: true });
-        vertices.push(BlockItemVertices { vertices: (Vec3::new(1.0, 0.0, 0.0) * Vec3::new(width as f32, height as f32, 1.0)) * scale, normal: Vec3::new(0.0, 0.0, -1.0), uv: Vec2::new(tex_coords.maxx, tex_coords.maxy), shade: true });
-        vertices.push(BlockItemVertices { vertices: (Vec3::new(0.0, 0.0, 0.0) * Vec3::new(width as f32, height as f32, 1.0)) * scale, normal: Vec3::new(0.0, 0.0, -1.0), uv: Vec2::new(tex_coords.minx, tex_coords.maxy), shade: true });
-        vertices.push(BlockItemVertices { vertices: (Vec3::new(0.0, 1.0, 0.0) * Vec3::new(width as f32, height as f32, 1.0)) * scale, normal: Vec3::new(0.0, 0.0, -1.0), uv: Vec2::new(tex_coords.minx, tex_coords.miny), shade: true });
+        vertices.push(BlockItemVertices { vertices: (Vec3::new(1.0, 1.0, 0.0) + offset) * Vec3::new(width as f32, height as f32, 1.0) * scale, normal: Vec3::new(0.0, 0.0, -1.0), uv: Vec2::new(tex_coords.maxx, tex_coords.miny), shade: true });
+        vertices.push(BlockItemVertices { vertices: (Vec3::new(1.0, 0.0, 0.0) + offset) * Vec3::new(width as f32, height as f32, 1.0) * scale, normal: Vec3::new(0.0, 0.0, -1.0), uv: Vec2::new(tex_coords.maxx, tex_coords.maxy), shade: true });
+        vertices.push(BlockItemVertices { vertices: (Vec3::new(0.0, 0.0, 0.0) + offset) * Vec3::new(width as f32, height as f32, 1.0) * scale, normal: Vec3::new(0.0, 0.0, -1.0), uv: Vec2::new(tex_coords.minx, tex_coords.maxy), shade: true });
+        vertices.push(BlockItemVertices { vertices: (Vec3::new(0.0, 1.0, 0.0) + offset) * Vec3::new(width as f32, height as f32, 1.0) * scale, normal: Vec3::new(0.0, 0.0, -1.0), uv: Vec2::new(tex_coords.minx, tex_coords.miny), shade: true });
 
         // south
-        vertices.push(BlockItemVertices { vertices: (Vec3::new(0.0, 1.0, 1.0) * Vec3::new(width as f32, height as f32, 1.0)) * scale, normal: Vec3::new(0.0, 0.0, 1.0), uv: Vec2::new(tex_coords.minx, tex_coords.miny), shade: true });
-        vertices.push(BlockItemVertices { vertices: (Vec3::new(0.0, 0.0, 1.0) * Vec3::new(width as f32, height as f32, 1.0)) * scale, normal: Vec3::new(0.0, 0.0, 1.0), uv: Vec2::new(tex_coords.minx, tex_coords.maxy), shade: true });
-        vertices.push(BlockItemVertices { vertices: (Vec3::new(1.0, 0.0, 1.0) * Vec3::new(width as f32, height as f32, 1.0)) * scale, normal: Vec3::new(0.0, 0.0, 1.0), uv: Vec2::new(tex_coords.maxx, tex_coords.maxy), shade: true });
-        vertices.push(BlockItemVertices { vertices: (Vec3::new(1.0, 1.0, 1.0) * Vec3::new(width as f32, height as f32, 1.0)) * scale, normal: Vec3::new(0.0, 0.0, 1.0), uv: Vec2::new(tex_coords.maxx, tex_coords.miny), shade: true });
+        vertices.push(BlockItemVertices { vertices: (Vec3::new(0.0, 1.0, 1.0) + offset) * Vec3::new(width as f32, height as f32, 1.0) * scale, normal: Vec3::new(0.0, 0.0, 1.0), uv: Vec2::new(tex_coords.minx, tex_coords.miny), shade: true });
+        vertices.push(BlockItemVertices { vertices: (Vec3::new(0.0, 0.0, 1.0) + offset) * Vec3::new(width as f32, height as f32, 1.0) * scale, normal: Vec3::new(0.0, 0.0, 1.0), uv: Vec2::new(tex_coords.minx, tex_coords.maxy), shade: true });
+        vertices.push(BlockItemVertices { vertices: (Vec3::new(1.0, 0.0, 1.0) + offset) * Vec3::new(width as f32, height as f32, 1.0) * scale, normal: Vec3::new(0.0, 0.0, 1.0), uv: Vec2::new(tex_coords.maxx, tex_coords.maxy), shade: true });
+        vertices.push(BlockItemVertices { vertices: (Vec3::new(1.0, 1.0, 1.0) + offset) * Vec3::new(width as f32, height as f32, 1.0) * scale, normal: Vec3::new(0.0, 0.0, 1.0), uv: Vec2::new(tex_coords.maxx, tex_coords.miny), shade: true });
 
         for x in 0..width {
             for y in 0..height {
@@ -253,7 +254,7 @@ impl ModelsManager {
                 let tex3 = Vec2::new(currentx as f32, currenty as f32) / tex_size;
                 let tex4 = Vec2::new(currentx as f32, currenty as f32) / tex_size;
 
-                let offset = Vec3::new(x as f32, y as f32, 0.0);
+                offset = Vec3::new(x as f32, y as f32, 7.5);
 
 
                 // up and down cullface logic need be inverted *why??*
@@ -296,6 +297,6 @@ impl ModelsManager {
         ResourcesManager::gen_indices(vertices.len(), &mut indices);
 
         mesh.set(&vertices, &indices, BufferFlags::VRAM | BufferFlags::ONCE);
-        return (scale * Vec3::new(width as f32, height as f32, 1.0), mesh);
+        return mesh;
     }
 }

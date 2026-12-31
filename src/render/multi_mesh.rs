@@ -4,7 +4,7 @@ use crate::{
     render::{
         core::{
             vulkan_app,
-            raw_buffer::{RawBuffer, BufferFlags, BufferResizeMode},
+            gpu_buffer::{GpuBuffer, BufferFlags, BufferResizeMode},
             vkutl
         }
     },
@@ -37,7 +37,7 @@ impl MultiMeshInfo {
 #[derive(Clone)]
 struct ProfileInfo {
     indirect_data: Vec<vk::DrawIndexedIndirectCommand>,
-    buffer: RawBuffer,
+    buffer: GpuBuffer,
     draw_count: u32,
 }
 
@@ -69,8 +69,8 @@ pub struct MultiMesh {
     vertices_arena: BufferArena,
     indices_arena: BufferArena,
 
-    vertices_buffer: RawBuffer,
-    indices_buffer: RawBuffer,
+    vertices_buffer: GpuBuffer,
+    indices_buffer: GpuBuffer,
 
     profiles: Profiles,
 }
@@ -83,10 +83,10 @@ impl MultiMesh {
             vertices_arena: BufferArena::new(BufferArena::MB, 0),
             indices_arena: BufferArena::new(BufferArena::MB, 0),
 
-            vertices_buffer: RawBuffer::new(),
-            indices_buffer: RawBuffer::new(),
+            vertices_buffer: GpuBuffer::new(),
+            indices_buffer: GpuBuffer::new(),
 
-            profiles: Profiles::Single(ProfileInfo { indirect_data: Vec::new(), buffer: RawBuffer::new(), draw_count: 0 }),
+            profiles: Profiles::Single(ProfileInfo { indirect_data: Vec::new(), buffer: GpuBuffer::new(), draw_count: 0 }),
         }
     }
 
@@ -145,7 +145,7 @@ impl MultiMesh {
     }
 
     pub fn create_profile(&mut self, flags: BufferFlags) -> usize {
-        let mut buffer = RawBuffer::new();
+        let mut buffer = GpuBuffer::new();
 
         buffer.create(&mut vulkan_app::get_mut(),
             BufferArena::KB as usize,

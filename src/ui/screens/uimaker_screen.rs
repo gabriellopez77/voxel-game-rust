@@ -1,9 +1,8 @@
 use crate::{
     inputs::{InputActions, MouseButton},
     math::{Color3b, Color4b, Vec2},
-    render::UiRenderer,
     ui::{
-        ScreenBase, ScreenResizeArgs, ScreenStartArgs, ScreenUpdateArgs,
+        ScreenBase, ScreenResizeArgs, ScreenStartArgs, ScreenUpdateArgs, ScreenDrawArgs,
         tools::{
             Button,
             ElementsGrid,
@@ -55,9 +54,8 @@ impl ScreenBase for UiMakerScreen {
         self.top_bar_buttons[0].set_sprite(Sprite::from(
             Vec2::ZERO,
             Vec2::from1(16.0),
-            &args.resources.ui_sprites_texture,
-            "ui_maker_translate_icon",
-            Color4b::new(128, 128, 128, 255)
+            &args.resources.ui_sprites_texture.get_coords("ui_maker_translate_icon"),
+            Some(Color4b::new(128, 128, 128, 255))
         ));
 
         self.top_bar_buttons[1].set_style(args.resources.ui_buttons_styles.get("white_button"));
@@ -65,9 +63,8 @@ impl ScreenBase for UiMakerScreen {
         self.top_bar_buttons[1].set_sprite(Sprite::from(
             Vec2::ZERO,
             Vec2::from1(16.0),
-            &args.resources.ui_sprites_texture,
-            "ui_maker_scale_icon",
-            Color4b::new(128, 128, 128, 255)
+            &args.resources.ui_sprites_texture.get_coords("ui_maker_scale_icon"),
+            Some(Color4b::new(128, 128, 128, 255))
         ));
     }
 
@@ -141,20 +138,20 @@ impl ScreenBase for UiMakerScreen {
         }
     }
 
-    fn draw(&mut self, renderer: &mut UiRenderer) {
-        for sprite in &self.sprites_vec {
-            sprite.draw(renderer);
+    fn draw(&mut self, args: &mut ScreenDrawArgs) {
+        for sprite in &mut self.sprites_vec {
+            sprite.draw(args.renderer);
         }
 
-        self.top_bar_background.draw(renderer);
+        self.top_bar_background.draw(args.renderer);
 
         for button in &mut self.top_bar_buttons {
-            button.draw(renderer);
+            button.draw(args.renderer);
         }
 
-        self.left_bar_background.draw(renderer);
+        self.left_bar_background.draw(args.renderer);
 
-        self.add_sprite_button.draw(renderer);
+        self.add_sprite_button.draw(args.renderer);
     }
 
     fn resize(&mut self, args: &ScreenResizeArgs) {

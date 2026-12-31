@@ -1,4 +1,4 @@
-use std::sync::{LazyLock, OnceLock};
+use std::sync::{Mutex, OnceLock};
 
 use crate::{
     resources::ResourcesManager,
@@ -25,31 +25,31 @@ pub fn get() -> &'static BlockRegistry {
 pub struct BlockRegistry {
     blocks: Vec<&'static dyn BlockBehaviors>,
 
-    pub air: &'static dyn BlockBehaviors,
-    pub dirt: &'static dyn BlockBehaviors,
-    pub stone: &'static dyn BlockBehaviors,
-    pub grass_block: &'static dyn BlockBehaviors,
-    pub bedrock: &'static dyn BlockBehaviors,
-    pub cobblestone: &'static dyn BlockBehaviors,
-    pub sand: &'static dyn BlockBehaviors,
-    pub snow_block: &'static dyn BlockBehaviors,
-    pub ice_block: &'static dyn BlockBehaviors,
-    pub water_block: &'static dyn BlockBehaviors,
-    pub snow_layer: &'static dyn BlockBehaviors,
-    pub short_grass: &'static dyn BlockBehaviors,
-    pub red_flower: &'static dyn BlockBehaviors,
-    pub yellow_flower: &'static dyn BlockBehaviors,
-    pub dead_bush: &'static dyn BlockBehaviors,
-    pub sandstone: &'static dyn BlockBehaviors,
-    pub smooth_stone_slab: &'static dyn BlockBehaviors,
-    pub torch: &'static dyn BlockBehaviors,
-    pub glass_block: &'static dyn BlockBehaviors,
-    pub oak_planks: &'static dyn BlockBehaviors,
-    pub white_oak_planks: &'static dyn BlockBehaviors,
-    pub oak_leaves: &'static dyn BlockBehaviors,
-    pub white_oak_leaves: &'static dyn BlockBehaviors,
-    pub oak_log: &'static dyn BlockBehaviors,
-    pub white_oak_log: &'static dyn BlockBehaviors,
+    pub air: ItemIdState,
+    pub dirt: ItemIdState,
+    pub stone: ItemIdState,
+    pub grass_block: ItemIdState,
+    pub bedrock: ItemIdState,
+    pub cobblestone: ItemIdState,
+    pub sand: ItemIdState,
+    pub snow_block: ItemIdState,
+    pub ice_block: ItemIdState,
+    pub water_block: ItemIdState,
+    pub snow_layer: ItemIdState,
+    pub short_grass: ItemIdState,
+    pub red_flower: ItemIdState,
+    pub yellow_flower: ItemIdState,
+    pub dead_bush: ItemIdState,
+    pub sandstone: ItemIdState,
+    pub smooth_stone_slab: ItemIdState,
+    pub torch: ItemIdState,
+    pub glass_block: ItemIdState,
+    pub oak_planks: ItemIdState,
+    pub white_oak_planks: ItemIdState,
+    pub oak_leaves: ItemIdState,
+    pub white_oak_leaves: ItemIdState,
+    pub oak_log: ItemIdState,
+    pub white_oak_log: ItemIdState,
 }
 
 // SAFETY: &dyn is readonly
@@ -91,11 +91,11 @@ impl BlockRegistry {
         }
     }
 
-    pub fn get(&self, id_state: BlockIdState) -> &dyn BlockBehaviors {
+    pub fn get(&self, id_state: ItemIdState) -> &dyn BlockBehaviors {
         &*self.blocks[id_state.id as usize]
     }
 
-    pub fn get_properties(&self, id_state: BlockIdState) -> &BlockProperties {
+    pub fn get_properties(&self, id_state: ItemIdState) -> &BlockProperties {
         &self.blocks[id_state.id as usize].get_properties()
     }
 
@@ -106,25 +106,23 @@ impl BlockRegistry {
         blocks: &mut Vec<&'static dyn BlockBehaviors>,
         resources: &ResourcesManager,
         inventory: &mut PlayerInventory
-    ) -> &'static dyn BlockBehaviors
+    ) -> ItemIdState
     where
         T: ItemCreation<ItemType: BlockBehaviors>,
         for<'a> T::ItemType: 'a,
     {
-        let parent_id = blocks.len();
-
         let mut creation_args = ItemCreationArgs {
             internal_name,
             name,
-            parent_id,
             resources,
             inventory,
         };
 
         let block_box = Box::leak(Box::new(T::new(&mut creation_args)));
+        let id_state = block_box.get_id_state();
 
         blocks.push(block_box);
 
-        return block_box;
+        return id_state;
     }
 }

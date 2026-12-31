@@ -1,10 +1,11 @@
 use crate::{
     game::Directions,
     math::Vec3,
-    resources::{ItemBlockModel, TexCoords},
+    resources::ItemBlockModel,
     world::{
         Aabb,
-        blocks::{BlockIdState, BlockProperties, BlockTypes}
+        blocks::{BlockProperties, BlockTypes},
+        items::ItemIdState,
     },
 };
 
@@ -24,17 +25,14 @@ pub trait BlockBehaviors {
 
     fn is_opaque(&self) -> bool { return true }
 
-    fn get_model(&self, state: u8) -> &ItemBlockModel { self.get_properties().get_model() }
+    fn get_model(&self, state: u8) -> &ItemBlockModel { self.get_default_model() }
 
     fn get_default_model(&self) -> &ItemBlockModel { self.get_properties().get_model() }
 
-    fn get_id_state(&self) -> BlockIdState { BlockIdState::new(self.get_properties().id, self.get_default_state()) }
-
-    /// get item icon used by this block
-    fn get_icon(&self, state: u8) -> TexCoords { self.get_model(state).icon_coords }
+    fn get_id_state(&self) -> ItemIdState { ItemIdState::new(self.get_properties().base_properties.id_state.id, self.get_default_state()) }
 
     /// get the default block state, used to represents this block
-    fn get_default_state(&self) -> u8 { self.get_properties().default_state }
+    fn get_default_state(&self) -> u8 { self.get_properties().base_properties.id_state.state }
 
     /// indicates whether this block causes ambient occlusion
     fn causes_ambient_occlusion(&self) -> bool { return true }
@@ -75,8 +73,8 @@ pub trait BlockBehaviors {
         return true;
     }
 
-    fn place_block(&self, args: &PlaceBlockArgs) -> BlockIdState {
-        BlockIdState::new(self.get_properties().id, self.get_default_state())
+    fn place_block(&self, args: &PlaceBlockArgs) -> ItemIdState {
+        ItemIdState::new(self.get_properties().base_properties.id_state.id, self.get_default_state())
     }
 
     fn get_selection_box(&self, state: u8) -> Option<Aabb> { Some(Aabb::CUBE) }

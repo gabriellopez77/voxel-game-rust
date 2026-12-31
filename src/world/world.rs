@@ -94,7 +94,9 @@ impl World {
         self.planet.tick(self.player.get_pos(), &mut self.entities_manager);
         self.day_cycle.tick();
         self.sky.tick(self.day_cycle.get_tick(), &self.player.camera, self.planet.render_distance);
-        self.entities_manager.tick(args.tick, args.resources, &mut self.planet, &mut self.particles_manager);
+        //let now = std::time::Instant::now();
+        self.entities_manager.tick(args.resources, &mut self.planet, &mut self.particles_manager);
+        //println!("{}", now.elapsed().as_micros());
         self.particles_manager.tick(args.resources, &self.planet);
     }
 
@@ -152,6 +154,6 @@ impl World {
     }
 
     pub fn load(&mut self) {
-        self.planet.load_chunks(self.player.get_pos(), &mut self.entities_manager);
+        self.planet.load_chunks(self.player.get_pos());
     }
 }

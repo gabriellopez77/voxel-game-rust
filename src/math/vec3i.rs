@@ -2,6 +2,7 @@
 use std::hash::*;
 
 use crate::math::Vec3;
+use crate::render::ShaderTypeAlignment;
 
 
 #[repr(C)]
@@ -21,6 +22,7 @@ impl Vec3i {
     pub const fn as_vec3(self) -> Vec3 { Vec3::new(self.x as f32, self.y as f32, self.z as f32) }
 }
 
+impl ShaderTypeAlignment for Vec3i { const ALIGNMENT: usize = 16; }
 
 impl Add for Vec3i { type Output = Self; fn add(self, o: Self) -> Self { Vec3i::new(self.x + o.x, self.y + o.y, self.z + o.z) } }
 impl Mul for Vec3i { type Output = Self; fn mul(self, o: Self) -> Self { Vec3i::new(self.x * o.x, self.y * o.y, self.z * o.z) } }

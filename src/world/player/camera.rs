@@ -1,7 +1,7 @@
 ﻿use std::f32;
 
 use crate::{
-    math::{self, Matrix4, Vec2, Vec3, Vec3i},
+    math::{self, Matrix4, Vec2, Vec3},
 
     world::{
         blocks::block_registry,
@@ -113,7 +113,7 @@ impl Camera {
 
         // check if camera is on water
         self.is_underwater = if let Some(chunk) = planet.chunks_manager.get_chunk(chunk_pos) {
-            *chunk.data.get_block_properties(chunk_block) == *block_registry::get().water_block.get_properties()
+            chunk.data.get_block_id_state(chunk_block).id == block_registry::get().water_block.id
         } else { false };
     }
 

@@ -3,20 +3,10 @@ use std::sync::Arc;
 use strum::IntoEnumIterator;
 
 use crate::{
-    game::Directions,
-    math::Vec3,
-    resources::ItemBlockModel,
-    world::{
-        Aabb,
-        blocks::{
-            BlockBehaviors,
-            BlockIdState,
-            BlockProperties,
-            BlockTypes,
-            block_behaviors::{BlockBehaviorsState, PlaceBlockArgs},
-            block_states::{BlockStates, BlockStatesTypes, SlabType}
-        },
-        items::{ItemCreation, ItemCreationArgs}
+    game::Directions, math::Vec3, resources::ItemBlockModel, world::{
+        Aabb, blocks::{
+            BlockBehaviors, BlockProperties, BlockTypes, block_behaviors::{BlockBehaviorsState, PlaceBlockArgs}, block_states::{BlockStatesTypes, SlabType, SubBlockState}
+        }, items::{ItemCreation, ItemCreationArgs, ItemIdState}
     }
 };
 
@@ -42,9 +32,9 @@ impl BlockBehaviors for DefaultSlab {
     }
 
     fn get_collision_box(&self, state: u8) -> Option<Aabb> {
-        let states = self.properties.get_states_from_idx(state);
+        let state = self.properties.states.get_from_idx(state);
 
-        if states.has_state(BlockStatesTypes::SlabType(SlabType::Bottom)) {
+        if state.has_one(BlockStatesTypes::SlabType(SlabType::Bottom)) {
             return Some(Aabb::new_cube(0, 0, 0, 16, 8, 16));
         }
 
@@ -52,9 +42,9 @@ impl BlockBehaviors for DefaultSlab {
     }
 
     fn get_selection_box(&self, state: u8) -> Option<Aabb> {
-        let states = self.properties.get_states_from_idx(state);
+        let states = self.properties.states.get_from_idx(state);
 
-        if states.has_state(BlockStatesTypes::SlabType(SlabType::Bottom)) {
+        if states.has_one(BlockStatesTypes::SlabType(SlabType::Bottom)) {
             return Some(Aabb::new_cube(0, 0, 0, 16, 8, 16));
         }
 
@@ -62,22 +52,22 @@ impl BlockBehaviors for DefaultSlab {
     }
 
     fn get_model(&self, state: u8) -> &ItemBlockModel {
-        let states = self.properties.get_states_from_idx(state);
+        let states = self.properties.states.get_from_idx(state);
 
-        if states.has_state(BlockStatesTypes::SlabType(SlabType::Bottom)) {
+        if states.has_one(BlockStatesTypes::SlabType(SlabType::Bottom)) {
             return &self.bottom_model;
         }
 
         return &self.top_model;
     }
 
-    fn place_block(&self, args: &PlaceBlockArgs) -> BlockIdState {
+    fn place_block(&self, args: &PlaceBlockArgs) -> ItemIdState {
         let slab_type = if args.hit_normal == Vec3::new(0.0, -1.0, 0.0) { SlabType::Top }
         else { SlabType::Bottom };
 
-        return BlockIdState::new(
-            self.properties.id,
-            self.properties.get_states_idx(&[BlockStatesTypes::SlabType(slab_type)]).unwrap() as u8
+        return ItemIdState::new(
+            self.properties.base_properties.id_state.id,
+            self.properties.states.get_idx(&[BlockStatesTypes::SlabType(slab_type)]).unwrap()
         );
     }
 }
@@ -87,19 +77,19 @@ impl ItemCreation for DefaultSlab {
 
     fn new(args: &mut ItemCreationArgs) -> Self {
         let mut properties = BlockProperties::new(args);
-        args.inventory.register_block(BlockIdState::new(properties.id, 0));
+        args.inventory.register_creative_item(properties.base_properties);
 
         properties.can_replace = false;
         properties.light_filter = 0;
 
         for axis in SlabType::iter() {
-            properties.add_states(BlockStates::new(vec![
+            properties.states.add(SubBlockState::new(vec![
                 BlockStatesTypes::SlabType(axis),
             ]));
         }
 
         Self {
-            properties: properties,
+            properties,
 
             top_model: args.resources.models_manager.get_model(&format!("{}_top", args.internal_name)),
             bottom_model: args.resources.models_manager.get_model(args.internal_name),

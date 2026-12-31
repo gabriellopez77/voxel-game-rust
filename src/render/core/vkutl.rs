@@ -1,12 +1,14 @@
-﻿use super::vulkan_app::VulkanApp;
+﻿use crate::render::core::vulkan_app::AshInstances;
+
+use super::vulkan_app::VulkanApp;
 use ash::vk;
 use std::ffi::c_char;
 use vk_mem::Alloc;
 
 
 // core
-pub const V_SYNC: bool = true;
-pub const VALIDATION_LAYERS_ENABLED: bool = true;
+pub const V_SYNC: bool = cfg!(debug_assertions);
+pub const VALIDATION_LAYERS_ENABLED: bool = cfg!(debug_assertions);
 pub const FRAMES_COUNT: usize = 2;
 pub const SWAPCHAIN_IMAGES_COUNT: usize = 3;
 
@@ -29,7 +31,7 @@ pub const REQUIRED_DEVICE_EXTENSIONS: [*const c_char; 1] = [vk::KHR_SWAPCHAIN_NA
 pub fn null_allocation() -> vk_mem::Allocation { unsafe { std::mem::zeroed() } }
 
 pub fn create_image_view(
-    app: &VulkanApp,
+    ash: &AshInstances,
     image: vk::Image,
     format: vk::Format,
     aspect: vk::ImageAspectFlags,
@@ -45,12 +47,12 @@ pub fn create_image_view(
     create_info.subresource_range.layer_count = 1;
 
     return unsafe {
-        app.ash_device.create_image_view(&create_info, None).expect("Failed to create image views!")
+        ash.device.create_image_view(&create_info, None).expect("Failed to create image views!")
     };
 }
 
 pub fn create_image(
-    app: &VulkanApp,
+    vma: &vk_mem::Allocator,
     width: u32,
     height: u32,
     format: vk::Format,
@@ -82,7 +84,7 @@ pub fn create_image(
     allocation_info.preferred_flags = vk::MemoryPropertyFlags::DEVICE_LOCAL;
 
     return unsafe {
-        app.vma_allocator.create_image(&create_info, &allocation_info).expect("Failed to create vma allocator!")
+        vma.create_image(&create_info, &allocation_info).expect("Failed to create vma allocator!")
     };
 }
 
@@ -107,7 +109,7 @@ pub fn create_buffer(
     }
 
     return unsafe {
-        app.vma_allocator.create_buffer(&buffer_info, &alloc_info).expect("Failed to create buffer!")
+        app.vma_allocator.create_buffer(&buffer_info, alloc_info).expect("Failed to create buffer!")
     };
 }
 
@@ -125,7 +127,7 @@ pub fn copy_buffer_async(
         .dst_offset(dst_offset as u64);
 
     unsafe {
-        app.ash_device.cmd_copy_buffer(app.get_transfer_cmd(), src, dst, &[copy_region]);
+        app.ash.device.cmd_copy_buffer(app.get_transfer_cmd(), src, dst, &[copy_region]);
     }
 }
 
@@ -180,7 +182,7 @@ pub fn transition_image_layout(
     }
 
     unsafe {
-        app.ash_device.cmd_pipeline_barrier(cmd,
+        app.ash.device.cmd_pipeline_barrier(cmd,
             src_stage,
             dst_stage,
             vk::DependencyFlags::empty(),
@@ -212,7 +214,7 @@ pub fn copy_buffer_to_image(
         });
 
     unsafe {
-        app.ash_device.cmd_copy_buffer_to_image(
+        app.ash.device.cmd_copy_buffer_to_image(
             app.get_transfer_cmd(),
             buffer,
             image,
@@ -235,7 +237,7 @@ pub fn copy_buffer_to_image(
                 layer_count: 1,
             });
 
-        app.ash_device.cmd_pipeline_barrier(app.get_transfer_cmd(),
+        app.ash.device.cmd_pipeline_barrier(app.get_transfer_cmd(),
             vk::PipelineStageFlags::TRANSFER,
             vk::PipelineStageFlags::BOTTOM_OF_PIPE,
             vk::DependencyFlags::empty(),

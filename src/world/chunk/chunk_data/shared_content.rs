@@ -2,10 +2,12 @@ use std::sync::atomic::Ordering;
 
 use crate::{
     math::Vec3i, world::{
-        blocks::{BlockBehaviors, BlockIdState, BlockProperties, block_behaviors::BlockBehaviorsState, block_registry}, chunk::{
+        blocks::{BlockBehaviors, BlockProperties, block_behaviors::BlockBehaviorsState, block_registry},
+        items::ItemIdState,
+        chunk::{
             Chunk,
             chunk_data::{ChunkData, ChunkDataContent},
-        }, light_engine::{self, LightSectionLevel, LightType},
+        }, light_engine::{self, LightType},
     }
 };
 
@@ -15,7 +17,7 @@ pub struct ChunkDataSharedContent {
     pub blocks_states: [u8; Chunk::CHUNK_DATA_SIZE],
     pub light_levels: [u8; Chunk::CHUNK_DATA_SIZE],
 
-    pub light_sections: [LightSectionLevel; Chunk::SUB_CHUNK_COUNT],
+    //pub light_sections: [LightSectionLevel; Chunk::SUB_CHUNK_COUNT],
 }
 
 impl ChunkDataSharedContent {
@@ -33,10 +35,10 @@ impl ChunkDataSharedContent {
         block_registry::get().get_properties(self.get_block_id_state(chunk_block))
     }
 
-    pub fn get_block_id_state(&self, chunk_block: Vec3i) -> BlockIdState {
+    pub fn get_block_id_state(&self, chunk_block: Vec3i) -> ItemIdState {
         let index = ChunkData::get_index(chunk_block.x, chunk_block.y, chunk_block.z);
 
-        return BlockIdState::new(self.blocks_id[index], self.blocks_states[index]);
+        return ItemIdState::new(self.blocks_id[index], self.blocks_states[index]);
     }
 
     pub fn get_light(&self, chunk_block: Vec3i, light_type: LightType) -> u8 {
@@ -49,9 +51,9 @@ impl ChunkDataSharedContent {
 
     pub fn change_block<'a>(&mut self,
         chunk_block: Vec3i,
-        id_state: BlockIdState,
+        id_state: ItemIdState,
         content: &'a ChunkDataContent
-    ) -> BlockIdState {
+    ) -> ItemIdState {
         let old = self.get_block_id_state(chunk_block);
         self.set_block(chunk_block, id_state, content);
 
@@ -60,7 +62,7 @@ impl ChunkDataSharedContent {
 
     pub fn set_block(&mut self,
         chunk_block: Vec3i,
-        id_state: BlockIdState,
+        id_state: ItemIdState,
         content: &ChunkDataContent
     ) {
         let index = ChunkData::get_index(chunk_block.x, chunk_block.y, chunk_block.z);

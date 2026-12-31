@@ -1,7 +1,6 @@
 use std::{collections::HashMap, sync::Arc};
 
-use crate::{math::{Vec3, Vec3i}, world::Chunk};
-use crate::world::ChunksManager;
+use crate::{math::Vec3i, world::Chunk};
 
 pub struct NeighborsChunksGetter {
     pub north: Option<Arc<Chunk>>,

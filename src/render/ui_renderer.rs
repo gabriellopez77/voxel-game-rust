@@ -2,13 +2,11 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use crate::{
-    render::{
-        core::raw_buffer::{BufferResizeMode, BufferFlags},
-        GlobalRenderer, Material, Mesh,
-        vertices_data::{
+    math::{Color3b, Vec2}, render::{
+        GlobalRenderer, Material, Mesh, core::gpu_buffer::{BufferFlags, BufferResizeMode}, vertices_data::{
             SPRITES_INDICES, SPRITES_VERTICES, SpritesVertices, TextVertices,
         }
-    }
+    }, resources::FontInfo, ui::tools::{Sprite, Text, UiElement, text::TextInfos}
 };
 
 
@@ -60,6 +58,21 @@ impl UiRenderer {
             &mut material.borrow_mut(),
             &mut self.text_instance_data,
             BufferResizeMode::Discard
+        );
+    }
+
+    pub fn add_inline_sprite(&mut self, sprite: &mut dyn UiElement) {
+        sprite.draw(self);
+    }
+
+    pub fn add_inline_text(&mut self, text: &str, font: &FontInfo, position: Vec2, color: Color3b, shadow: bool) {
+        Text::gen_mesh(
+            &mut self.text_instance_data,
+            text,
+            font,
+            position,
+            shadow,
+            color
         );
     }
 

@@ -8,7 +8,7 @@ use crate::{
         Material,
         GlobalRenderer,
         vertices_data::{SPRITES_INDICES, CENTER_SPRITES_VERTICES, SkyBodiesVertices},
-        core::raw_buffer::{BufferFlags},
+        core::gpu_buffer::{BufferFlags},
     },
     resources::ResourcesManager,
 };

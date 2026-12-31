@@ -4,11 +4,13 @@ pub mod vkutl;
 pub mod global_staging_buffer;
 pub mod descriptor_sets;
 pub mod raw_texture;
-pub mod raw_buffer;
+pub mod gpu_buffer;
+pub mod resources_destroyer;
 
 pub use {
     vulkan_app::VulkanApp,
     descriptor_sets::DescriptorSets,
     raw_texture::RawTexture,
-    raw_buffer::RawBuffer,
+    gpu_buffer::GpuBuffer,
+    resources_destroyer::ResourcesDestroyer,
 };

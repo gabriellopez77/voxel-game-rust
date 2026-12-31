@@ -6,6 +6,7 @@ pub mod inventory_screen;
 pub mod ui_common;
 pub mod debug_screen;
 pub mod uimaker_screen;
+pub mod options_screen;
 
 pub use {
     start_screen::StartScreen,
@@ -16,4 +17,5 @@ pub use {
     ui_common::UiCommon,
     debug_screen::DebugScreen,
     uimaker_screen::UiMakerScreen,
+    options_screen::OptionsScreen,
 };

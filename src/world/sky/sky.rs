@@ -2,7 +2,7 @@ use std::{cell::RefCell, rc::Rc};
 
 use crate::{
     math::{self, Color3b, KeyFrame, Matrix4},
-    render::{GlobalRenderer, Material, Mesh, core::raw_buffer::BufferFlags},
+    render::{GlobalRenderer, Material, Mesh, core::gpu_buffer::BufferFlags},
     resources::ResourcesManager,
     world::{
         Chunk,

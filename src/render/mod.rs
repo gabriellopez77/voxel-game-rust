@@ -7,7 +7,7 @@ pub mod material;
 pub mod multi_mesh;
 pub mod chunks_renderer;
 pub mod entities_renderer;
-
+pub mod shader_type_alignment;
 pub mod mesh;
 pub mod ubo;
 
@@ -24,6 +24,7 @@ pub use {
     multi_mesh::MultiMesh,
     chunks_renderer::ChunksRenderer,
     entities_renderer::EntitiesRenderer,
+    shader_type_alignment::ShaderTypeAlignment,
 
     mesh::Mesh,
     draw_info::DrawInfo,

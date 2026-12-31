@@ -1,6 +1,3 @@
-use std::u32;
-
-
 #[derive(Clone, Copy)]
 pub struct RangeInfo {
     pub start: u32,
@@ -36,9 +33,9 @@ impl BufferArena {
 
     pub fn new(capacity: u32, range_margin: u32) -> Self {
         Self {
-            capacity: capacity,
+            capacity,
             used: 0,
-            range_margin: range_margin,
+            range_margin,
 
             free_ranges: vec![RangeInfo::new(0, capacity)],
         }

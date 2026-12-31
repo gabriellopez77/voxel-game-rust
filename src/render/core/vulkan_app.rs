@@ -7,14 +7,16 @@ use ash::{vk, khr::surface};
 use atomic_refcell::{AtomicRef, AtomicRefCell, AtomicRefMut};
 use raw_window_handle::{HasDisplayHandle, HasWindowHandle};
 
-use super::RawBuffer;
-use super::raw_buffer::BufferFlags;
+use super::GpuBuffer;
+use super::gpu_buffer::BufferFlags;
+use crate::render::core::ResourcesDestroyer;
 use crate::render::core::global_staging_buffer::GlobalStagingBuffer;
 use crate::resources::BufferArena;
 use crate::resources::buffer_arena::RangeInfo;
 
 use super::swapchain_info::SwapChainInfo;
 use super::vkutl;
+
 
 pub struct VulkanAppReadGuard(AtomicRef<'static, Option<VulkanApp>>);
 
@@ -72,10 +74,10 @@ struct BufferDuplicateUpdateInfo {
 }
 
 impl BufferDuplicateUpdateInfo {
-    pub fn new(buffer: &RawBuffer, allocated_range: RangeInfo, buffer_offset: usize, size: usize) -> Self {
+    pub fn new(buffer: &GpuBuffer, allocated_range: RangeInfo, buffer_offset: usize, size: usize) -> Self {
         Self {
             flags: buffer.flags,
-            allocated_range: allocated_range,
+            allocated_range,
 
             buffers: buffer.get_all_buffers(),
             mapped_memory: buffer.get_all_mapped_memory(),
@@ -96,16 +98,7 @@ impl BufferDuplicateUpdateInfo {
     }
 }
 
-#[derive(Clone, Copy)]
-enum GarbageType {
-    Buffer([vk::Buffer; vkutl::FRAMES_COUNT], [vk_mem::Allocation; vkutl::FRAMES_COUNT], [bool; vkutl::FRAMES_COUNT]),
-    Image(vk::Image, vk_mem::Allocation, vk::ImageView, vk::Sampler),
-    DescriptorSetLayout(vk::DescriptorSetLayout),
-    GraphicsPipeline(vk::Pipeline),
-    PipelineLayout(vk::PipelineLayout),
-    GlobalStagingBufferRange(RangeInfo),
-}
-
+#[derive(Default)]
 pub struct QueueFamilyIndices {
     pub graphics: Option<u32>,
     pub present: Option<u32>,
@@ -113,31 +106,41 @@ pub struct QueueFamilyIndices {
 }
 
 impl QueueFamilyIndices {
-    pub fn new() -> Self {
-        Self {
-            graphics: None,
-            present: None,
-            transfer: None,
-        }
-    }
-
     pub fn is_complete(&self) -> bool {
         self.graphics.is_some() && self.present.is_some() && self.transfer.is_some()
     }
 }
 
+pub struct AshInstances {
+    pub entry: ash::Entry,
+    pub instance: ash::Instance,
+    pub surface: surface::Instance,
+    pub device: ash::Device,
+    pub swapchain: ash::khr::swapchain::Device,
+}
+
+impl AshInstances {
+    pub fn new() -> Self {
+        // SAFETY: init before using
+        unsafe {
+            Self {
+                entry: ash::Entry::load().expect("error to load vulkan library"),
+                instance: std::mem::MaybeUninit::uninit().assume_init(),
+                surface: std::mem::MaybeUninit::uninit().assume_init(),
+                device: std::mem::MaybeUninit::uninit().assume_init(),
+                swapchain: std::mem::MaybeUninit::uninit().assume_init(),
+            }
+        }
+    }
+}
+
 pub struct VulkanApp {
-    pub ash_entry: ash::Entry,
-    pub ash_instance: ash::Instance,
-    pub ash_surface: surface::Instance,
-    pub ash_device: ash::Device,
-    pub ash_swapchain: ash::khr::swapchain::Device,
+    pub ash: AshInstances,
 
     pub swapchain_info: SwapChainInfo,
 
-    pub window_surface: vk::SurfaceKHR,
+    pub surface: vk::SurfaceKHR,
     pub physical_device: vk::PhysicalDevice,
-    pub swapchain: vk::SwapchainKHR,
     pub render_pass: vk::RenderPass,
 
     pub graphics_queue: vk::Queue,
@@ -156,21 +159,19 @@ pub struct VulkanApp {
 
     acquire_semaphores: [vk::Semaphore; vkutl::FRAMES_COUNT],
     submit_semaphores: [vk::Semaphore; vkutl::SWAPCHAIN_IMAGES_COUNT],
-    frame_fence: [vk::Fence; vkutl::FRAMES_COUNT],
+    frame_fences: [vk::Fence; vkutl::FRAMES_COUNT],
     transfer_semaphores: [vk::Semaphore; vkutl::FRAMES_COUNT],
 
     pub frame_index: usize,
     image_index: usize,
     frame_count: usize,
-    resized: bool,
+    need_recreate_swapchain: bool,
 
     // vma
     pub vma_allocator: vk_mem::Allocator,
 
     // resources garbage
-    garbage_list_pool: Vec<Vec<GarbageType>>,
-    garbage_lists: Vec<(usize, Vec<GarbageType>)>,
-    current_gargabe_list: Vec<GarbageType>,
+    pub resources_destroyer: ResourcesDestroyer,
 
     // global staging buffer
     global_staging_buffer: Rc<RefCell<GlobalStagingBuffer>>,
@@ -189,17 +190,12 @@ unsafe impl Sync for VulkanApp{}
 impl VulkanApp {
     pub fn new() -> Self {
         Self {
-            ash_entry: unsafe { ash::Entry::load().expect("error to load vulkan library") },
-            ash_instance: unsafe { std::mem::MaybeUninit::uninit().assume_init() }, // SAFETY: we init before using
-            ash_surface: unsafe { std::mem::MaybeUninit::uninit().assume_init() }, // SAFETY: we init before using
-            ash_device: unsafe { std::mem::MaybeUninit::uninit().assume_init() }, // SAFETY: we init before using
-            ash_swapchain: unsafe { std::mem::MaybeUninit::uninit().assume_init() }, // SAFETY: we init before using
+            ash: AshInstances::new(),
 
             swapchain_info: SwapChainInfo::new(),
 
-            window_surface: vk::SurfaceKHR::null(),
+            surface: vk::SurfaceKHR::null(),
             physical_device: vk::PhysicalDevice::null(),
-            swapchain: vk::SwapchainKHR::null(),
             render_pass: vk::RenderPass::null(),
 
             graphics_queue: vk::Queue::null(),
@@ -218,19 +214,17 @@ impl VulkanApp {
 
             acquire_semaphores: [vk::Semaphore::null(); vkutl::FRAMES_COUNT],
             submit_semaphores: [vk::Semaphore::null(); vkutl::SWAPCHAIN_IMAGES_COUNT],
-            frame_fence: [vk::Fence::null(); vkutl::FRAMES_COUNT],
+            frame_fences: [vk::Fence::null(); vkutl::FRAMES_COUNT],
             transfer_semaphores: [vk::Semaphore::null(); vkutl::FRAMES_COUNT],
 
             frame_index: 0,
             image_index: 0,
             frame_count: 0,
-            resized: false,
+            need_recreate_swapchain: false,
 
             vma_allocator: unsafe { std::mem::zeroed() }, // SAFETY: we init before using
 
-            garbage_list_pool: Vec::new(),
-            garbage_lists: Vec::new(),
-            current_gargabe_list: Vec::new(),
+            resources_destroyer: ResourcesDestroyer::new(),
 
             global_staging_buffer: Rc::new(RefCell::new(GlobalStagingBuffer::new(BufferArena::MB * 1))),
 
@@ -240,13 +234,13 @@ impl VulkanApp {
         }
     }
 
-    pub fn resize_buffer_preserve_content(&mut self, buffer: &mut RawBuffer, new_size: usize) {
+    pub fn resize_buffer_preserve_content(&mut self, buffer: &mut GpuBuffer, new_size: usize) {
         debug_assert!(!buffer.flags.contains(BufferFlags::ONCE), "invalid buffer");
 
         let usage = buffer.usage;
         let flags = buffer.flags;
 
-        let mut new_buffer = RawBuffer::new();
+        let mut new_buffer = GpuBuffer::new();
         new_buffer.create(self, new_size, ptr::null(), usage, flags);
 
         for i in 0..vkutl::FRAMES_COUNT {
@@ -271,7 +265,7 @@ impl VulkanApp {
                     .size(buffer.size as u64);
 
                 unsafe {
-                    self.ash_device.cmd_pipeline_barrier(self.get_transfer_cmd(),
+                    self.ash.device.cmd_pipeline_barrier(self.get_transfer_cmd(),
                         vk::PipelineStageFlags::TRANSFER,
                         vk::PipelineStageFlags::TRANSFER,
                         vk::DependencyFlags::empty(),
@@ -306,7 +300,7 @@ impl VulkanApp {
         *buffer = new_buffer;
     }
 
-    pub fn update_buffer(&mut self, buffer: &RawBuffer, data: *const u8, offset: usize, size: usize) {
+    pub fn update_buffer(&mut self, buffer: &GpuBuffer, data: *const u8, offset: usize, size: usize) {
         debug_assert!(buffer.flags.contains(BufferFlags::RARE_UPDATE), "invalid buffer");
         assert!(size > 0, "invalid buffer size");
 
@@ -396,12 +390,6 @@ impl VulkanApp {
         self.global_staging_buffer.clone().borrow_mut().allocate(self, size as u32)
     }
 
-    /// deallocate the range from staging buffer
-    pub fn dealloc_staging_buffer_range(&mut self, range: &mut RangeInfo) {
-        self.current_gargabe_list.push(GarbageType::GlobalStagingBufferRange(*range));
-
-        *range = RangeInfo::EMPTY;
-    }
 
     pub fn copy_data_to_staging_buffer(&self, range: RangeInfo, offset: usize, size: usize, data: *const u8) {
         self.global_staging_buffer.borrow_mut().copy_data(
@@ -452,81 +440,17 @@ impl VulkanApp {
             }
         }
 
-        let need_unmap = mapped_memories.map(|x| !x.is_null());
-        self.current_gargabe_list.push(GarbageType::Buffer(*buffers, *allocations, need_unmap));
-
-        for i in 0..vkutl::FRAMES_COUNT {
-            buffers[i] = vk::Buffer::null();
-            allocations[i] = vkutl::null_allocation();
-            mapped_memories[i] = std::ptr::null_mut();
-        }
-    }
-
-    pub fn destroy_descriptor_set_layout(&mut self, layout: &mut vk::DescriptorSetLayout) {
-        self.current_gargabe_list.push(GarbageType::DescriptorSetLayout(*layout));
-
-        *layout = vk::DescriptorSetLayout::null();
-    }
-
-    pub fn destroy_image(&mut self,
-        image: &mut vk::Image,
-        allocation: &mut vk_mem::Allocation,
-        image_view: &mut vk::ImageView,
-        sampler: &mut vk::Sampler
-    ) {
-        self.current_gargabe_list.push(GarbageType::Image(*image, *allocation, *image_view, *sampler));
-
-        *image = vk::Image::null();
-        *allocation = vkutl::null_allocation();
-        *image_view = vk::ImageView::null();
-        *sampler = vk::Sampler::null();
-    }
-
-    pub fn destroy_graphics_pipeline(&mut self, pipeline: &mut vk::Pipeline) {
-        self.current_gargabe_list.push(GarbageType::GraphicsPipeline(*pipeline));
-
-        *pipeline = vk::Pipeline::null();
-    }
-
-    pub fn destroy_pipeline_layout(&mut self, layout: &mut vk::PipelineLayout) {
-        self.current_gargabe_list.push(GarbageType::PipelineLayout(*layout));
-
-        *layout = vk::PipelineLayout::null();
-    }
-
-    fn destroy_garbage(&self, garbage: &mut GarbageType) {
-        unsafe {
-            match garbage {
-                GarbageType::Buffer(buffers, allocations, need_unmap) => {
-                    for i in 0..vkutl::FRAMES_COUNT {
-                        if need_unmap[i] {
-                            self.vma_allocator.unmap_memory(&mut allocations[i])
-                        }
-
-                        self.vma_allocator.destroy_buffer(buffers[i], &mut allocations[i]);
-                    }
-                }
-                GarbageType::Image(image, allocation, image_view, image_sampler) => {
-                    self.ash_device.destroy_image_view(*image_view, None);
-                    self.ash_device.destroy_sampler(*image_sampler, None);
-                    self.vma_allocator.destroy_image(*image, allocation);
-                }
-                GarbageType::DescriptorSetLayout(layout) => self.ash_device.destroy_descriptor_set_layout(*layout, None),
-                GarbageType::GraphicsPipeline(pipeline) => self.ash_device.destroy_pipeline(*pipeline, None),
-                GarbageType::PipelineLayout(layout) => self.ash_device.destroy_pipeline_layout(*layout, None),
-                GarbageType::GlobalStagingBufferRange(range) => self.global_staging_buffer.borrow_mut().deallocate(range),
-            }
-        }
+        self.resources_destroyer.push_buffer(buffers, allocations, mapped_memories);
     }
 
     pub fn start(&mut self, glfw_window: &glfw::PWindow) {
         self.create_instance(); // init ash_instance
-        self.ash_surface = surface::Instance::new(&self.ash_entry, &self.ash_instance);
-        self.create_window_surface(&glfw_window);
+        self.ash.surface = surface::Instance::new(&self.ash.entry, &self.ash.instance);
+        self.create_surface(&glfw_window);
 
         self.pick_physical_device();
         self.create_logical_device(); // init ash_device
-        self.ash_swapchain = ash::khr::swapchain::Device::new(&self.ash_instance, &self.ash_device);
+        self.ash.swapchain = ash::khr::swapchain::Device::new(&self.ash.instance, &self.ash.device);
 
 
         let indices = self.find_queue_families(self.physical_device);
@@ -535,15 +459,17 @@ impl VulkanApp {
         self.present_queue_index = indices.present.unwrap();
 
 
-        let mut allocator_info = vk_mem::AllocatorCreateInfo::new(&self.ash_instance, &self.ash_device, self.physical_device);
+        let mut allocator_info = vk_mem::AllocatorCreateInfo::new(&self.ash.instance, &self.ash.device, self.physical_device);
         allocator_info.flags = vk_mem::AllocatorCreateFlags::EXTERNALLY_SYNCHRONIZED | vk_mem::AllocatorCreateFlags::BUFFER_DEVICE_ADDRESS;
 
         self.vma_allocator = unsafe { vk_mem::Allocator::new(allocator_info).expect("error to init vma allocator") };
 
 
-        self.create_swapchain(glfw_window);
+        let (width, height) = glfw_window.get_framebuffer_size();
+        self.swapchain_info.create(width, height, &self.ash, self.surface, self.physical_device, &self.vma_allocator);
+
         self.create_render_pass();
-        self.create_swapchain_framebuffers();
+        self.swapchain_info.create_framebuffers(&self.ash, self.render_pass);
         self.create_command_pool();
         self.create_command_buffers();
         self.create_sync_objects();
@@ -556,11 +482,12 @@ impl VulkanApp {
 
         self.global_staging_buffer.clone().borrow_mut().destroy(self);
 
-        for garbage in &mut self.current_gargabe_list.clone() {
-            self.destroy_garbage(garbage);
-        }
+        self.resources_destroyer.destroy_current_list(&self.ash,
+            &self.vma_allocator,
+            &mut self.global_staging_buffer.borrow_mut()
+        );
 
-        SwapChainInfo::clear(self);
+        self.swapchain_info.destroy(&self.ash, &self.vma_allocator);
     }
 
     pub fn resize(&mut self, mut width: i32, mut height: i32, glfw_instance: &mut glfw::Glfw, glfw_window: &glfw::PWindow) {
@@ -570,11 +497,11 @@ impl VulkanApp {
             glfw_instance.wait_events();
         }
 
-        self.resized = true;
+        self.need_recreate_swapchain = true;
     }
 
     fn wait_idle(&mut self, destroy_resources: bool) {
-        unsafe { self.ash_device.device_wait_idle().expect("failed to wait idle!"); }
+        unsafe { self.ash.device.device_wait_idle().expect("failed to wait idle!"); }
 
         if !destroy_resources {
             return
@@ -586,9 +513,10 @@ impl VulkanApp {
             info.used = [false; vkutl::FRAMES_COUNT];
         }
 
-        for garbage in &mut self.current_gargabe_list.clone() {
-            self.destroy_garbage(garbage);
-        }
+        self.resources_destroyer.destroy_current_list(&self.ash,
+            &self.vma_allocator,
+            &mut self.global_staging_buffer.borrow_mut()
+        );
     }
 
     fn create_instance(&mut self) {
@@ -628,16 +556,16 @@ impl VulkanApp {
         }
 
 
-        self.ash_instance = unsafe {
-            self.ash_entry.create_instance(&create_info, None).expect("Failed to create Vulkan instance!")
+        self.ash.instance = unsafe {
+            self.ash.entry.create_instance(&create_info, None).expect("Failed to create Vulkan instance!")
         };
     }
 
-    fn create_window_surface(&mut self, glfw_window: &glfw::Window)  {
+    fn create_surface(&mut self, glfw_window: &glfw::Window)  {
         unsafe {
-            self.window_surface = ash_window::create_surface(
-                &self.ash_entry,
-                &self.ash_instance,
+            self.surface = ash_window::create_surface(
+                &self.ash.entry,
+                &self.ash.instance,
                 glfw_window.display_handle().unwrap().as_raw(),
                 glfw_window.window_handle().unwrap().as_raw(),
                 None
@@ -649,7 +577,7 @@ impl VulkanApp {
         let is_suitable = |physical_device: vk::PhysicalDevice| -> bool  {
             // get physical device supported extensions
             let supported_extensions = unsafe {
-                self.ash_instance.enumerate_device_extension_properties(physical_device).unwrap()
+                self.ash.instance.enumerate_device_extension_properties(physical_device).unwrap()
             };
 
             // check if device supports the required extensions by this app
@@ -668,14 +596,14 @@ impl VulkanApp {
             let indices = self.find_queue_families(physical_device);
 
             // all requiered extensions is supported, then, check if swap chain support is adequate
-            return indices.is_complete() && SwapChainInfo::is_adequade(self, physical_device)
+            return indices.is_complete() && SwapChainInfo::is_adequade(&self.ash, self.surface, physical_device)
         };
 
 
 
         // get all physical devices
         let physical_devices =  unsafe {
-            self.ash_instance.enumerate_physical_devices().expect("Failed to find GPUs with Vulkan support!")
+            self.ash.instance.enumerate_physical_devices().expect("Failed to find GPUs with Vulkan support!")
         };
 
         // check each device for suitability and choice the first one that is suitable
@@ -692,10 +620,10 @@ impl VulkanApp {
     fn find_queue_families(&self, physical_device: vk::PhysicalDevice) -> QueueFamilyIndices {
         // get all queue family support for that physical device
         let queues = unsafe {
-            self.ash_instance.get_physical_device_queue_family_properties(physical_device)
+            self.ash.instance.get_physical_device_queue_family_properties(physical_device)
         };
 
-        let mut indices = QueueFamilyIndices::new();
+        let mut indices = QueueFamilyIndices::default();
 
         // try to get graphics queue
         for i in 0..queues.len() {
@@ -710,11 +638,10 @@ impl VulkanApp {
 
         // try to get present queue support that are not graphics queue
         for index in 0..queues.len() {
-            //if !queues[index].queue_flags.contains(vk::QueueFlags::GRAPHICS) {
             if queues[index].queue_flags.contains(vk::QueueFlags::GRAPHICS) {
                 // check if queue supports present
                 let support = unsafe {
-                    self.ash_surface.get_physical_device_surface_support(physical_device, index as u32, self.window_surface).unwrap()
+                    self.ash.surface.get_physical_device_surface_support(physical_device, index as u32, self.surface).unwrap()
                 };
 
                 if support {
@@ -729,21 +656,16 @@ impl VulkanApp {
             let flags = queues[index].queue_flags;
 
             if flags.contains(vk::QueueFlags::TRANSFER) && !flags.contains(vk::QueueFlags::GRAPHICS) {
-            //if flags.contains(vk::QueueFlags::TRANSFER) {
                 indices.transfer = Some(index as u32);
                 break;
             }
         }
 
         // graphics queue always supports transfer
-        if indices.transfer.is_none() {
-            indices.transfer = indices.graphics;
-        }
+        if indices.transfer.is_none() { indices.transfer = indices.graphics }
 
         // graphics queue always supports present
-        if indices.present.is_none() {
-            indices.present = indices.graphics;
-        }
+        if indices.present.is_none() { indices.present = indices.graphics }
 
         return indices;
     }
@@ -799,121 +721,14 @@ impl VulkanApp {
         create_info.p_next = &mut features11 as *mut _ as _;
         create_info.p_enabled_features = &features;
 
-        self.ash_device = unsafe {
-            self.ash_instance.create_device(self.physical_device, &create_info, None).expect("Failed to create logical device!")
+        self.ash.device = unsafe {
+            self.ash.instance.create_device(self.physical_device, &create_info, None).expect("Failed to create logical device!")
         };
 
         // get queues handler
-        self.graphics_queue = unsafe { self.ash_device.get_device_queue(indices.graphics.unwrap(), 0) };
-        self.present_queue = unsafe { self.ash_device.get_device_queue(indices.present.unwrap(), 0) };
-        self.transfer_queue = unsafe { self.ash_device.get_device_queue(indices.transfer.unwrap(), 0) };
-    }
-
-    fn create_swapchain(&mut self, glfw_window: &glfw::PWindow) {
-        let support_details = SwapChainInfo::query_swapchain_support(self, self.physical_device);
-
-        assert!(support_details.capabilities.min_image_count <= vkutl::SWAPCHAIN_IMAGES_COUNT as u32, "SwapChain images count not supported");
-
-
-        // choose the best settings for our swap chain
-
-        // if the preferred format isn't available, just return the first one from the list
-        self.swapchain_info.surface_format = *support_details.formats.iter().find(|format|
-            format.format == vk::Format::B8G8R8A8_UNORM && format.color_space == vk::ColorSpaceKHR::SRGB_NONLINEAR
-        ).unwrap_or(&support_details.formats[0]);
-
-        // try to choose VK_PRESENT_MODE_MAILBOX_KHR mode
-        // if isn't available just return FIFO mode (which is guaranteed to be available)
-        self.swapchain_info.present_mode = *support_details.present_modes.iter().find(|mode|
-            **mode == vk::PresentModeKHR::MAILBOX
-                ).unwrap_or(&if vkutl::V_SYNC { vk::PresentModeKHR::FIFO } else { vk::PresentModeKHR::IMMEDIATE });
-
-
-        self.swapchain_info.extent = if support_details.capabilities.current_extent.width != u32::MAX {
-                support_details.capabilities.current_extent
-            }
-            else {
-                let (width, height) = glfw_window.get_framebuffer_size();
-
-                let min_extent = support_details.capabilities.min_image_extent;
-                let max_extent = support_details.capabilities.max_image_extent;
-
-                // limits extent between min and max extents supported by the surface
-                vk::Extent2D {
-                    width: (width as u32).clamp(min_extent.width, max_extent.width),
-                    height: (height as u32).clamp(min_extent.height, max_extent.height),
-                }
-            };
-
-        let mut create_info = vk::SwapchainCreateInfoKHR::default();
-        create_info.surface = self.window_surface;
-        create_info.min_image_count = vkutl::SWAPCHAIN_IMAGES_COUNT as u32;
-        create_info.image_format = self.swapchain_info.surface_format.format;
-        create_info.image_color_space = self.swapchain_info.surface_format.color_space;
-        create_info.image_extent = self.swapchain_info.extent;
-        create_info.image_array_layers = 1;
-        create_info.image_usage = vk::ImageUsageFlags::COLOR_ATTACHMENT;
-
-        let family_indices = [
-            self.graphics_queue_index,
-            self.present_queue_index
-        ];
-
-        if family_indices[0] != family_indices[1] {
-            create_info.image_sharing_mode = vk::SharingMode::CONCURRENT;
-            create_info.queue_family_index_count = 2;
-            create_info.p_queue_family_indices = family_indices.as_ptr();
-        }
-        else {
-            create_info.image_sharing_mode = vk::SharingMode::EXCLUSIVE;
-        }
-
-        create_info.pre_transform = support_details.capabilities.current_transform;
-        create_info.composite_alpha = vk::CompositeAlphaFlagsKHR::OPAQUE;
-        create_info.present_mode = self.swapchain_info.present_mode;
-        create_info.clipped = vk::TRUE;
-
-        // create the swap chain
-        self.swapchain = unsafe {
-            self.ash_swapchain.create_swapchain(&create_info, None).expect("Failed to create swap chain!")
-        };
-
-
-        // get swap chain images
-        let images = unsafe {
-            self.ash_swapchain.get_swapchain_images(self.swapchain).expect("Error to get swapchain images")
-        };
-
-        for i in 0..vkutl::SWAPCHAIN_IMAGES_COUNT {
-            self.swapchain_info.images[i] = images[i];
-        }
-
-        for i in 0..vkutl::SWAPCHAIN_IMAGES_COUNT {
-            self.swapchain_info.images_views[i] = vkutl::create_image_view(
-                &self,
-                images[i],
-                self.swapchain_info.surface_format.format,
-                vk::ImageAspectFlags::COLOR
-            );
-        }
-
-
-        // create depth image
-        (self.swapchain_info.depth_image, self.swapchain_info.depth_image_allocation) = vkutl::create_image(
-            self,
-            self.swapchain_info.extent.width, self.swapchain_info.extent.height,
-            vk::Format::D32_SFLOAT,
-            vk::ImageUsageFlags::DEPTH_STENCIL_ATTACHMENT,
-            true
-        );
-
-        // create depth image view
-        self.swapchain_info.depth_image_view = vkutl::create_image_view(
-            self,
-            self.swapchain_info.depth_image,
-            vk::Format::D32_SFLOAT,
-            vk::ImageAspectFlags::DEPTH
-        );
+        self.graphics_queue = unsafe { self.ash.device.get_device_queue(indices.graphics.unwrap(), 0) };
+        self.present_queue = unsafe { self.ash.device.get_device_queue(indices.present.unwrap(), 0) };
+        self.transfer_queue = unsafe { self.ash.device.get_device_queue(indices.transfer.unwrap(), 0) };
     }
 
     fn create_render_pass(&mut self) {
@@ -922,8 +737,8 @@ impl VulkanApp {
                 .src_subpass(vk::SUBPASS_EXTERNAL)
                 .dst_subpass(0)
                 .src_stage_mask(vk::PipelineStageFlags::COLOR_ATTACHMENT_OUTPUT | vk::PipelineStageFlags::LATE_FRAGMENT_TESTS)
-                .dst_stage_mask(vk::PipelineStageFlags::COLOR_ATTACHMENT_OUTPUT | vk::PipelineStageFlags::EARLY_FRAGMENT_TESTS)
                 .src_access_mask(vk::AccessFlags::DEPTH_STENCIL_ATTACHMENT_WRITE)
+                .dst_stage_mask(vk::PipelineStageFlags::COLOR_ATTACHMENT_OUTPUT | vk::PipelineStageFlags::EARLY_FRAGMENT_TESTS)
                 .dst_access_mask(vk::AccessFlags::COLOR_ATTACHMENT_WRITE | vk::AccessFlags::DEPTH_STENCIL_ATTACHMENT_WRITE)
         ];
 
@@ -976,25 +791,8 @@ impl VulkanApp {
 
 
         self.render_pass = unsafe {
-            self.ash_device.create_render_pass(&render_pass_info, None).expect("Failed to create render pass!")
+            self.ash.device.create_render_pass(&render_pass_info, None).expect("Failed to create render pass!")
         };
-    }
-
-    fn create_swapchain_framebuffers(&mut self) {
-        for i in 0..vkutl::SWAPCHAIN_IMAGES_COUNT {
-            let attachments = [ self.swapchain_info.images_views[i], self.swapchain_info.depth_image_view ];
-
-            let framebuffer_info = vk::FramebufferCreateInfo::default()
-                .render_pass(self.render_pass)
-                .attachments(&attachments)
-                .width(self.swapchain_info.extent.width)
-                .height(self.swapchain_info.extent.height)
-                .layers(1);
-
-            self.swapchain_info.framebuffers[i] = unsafe {
-                self.ash_device.create_framebuffer(&framebuffer_info, None).expect("Failed to create framebuffer!")
-            }
-        }
     }
 
     fn create_command_pool(&mut self) {
@@ -1003,7 +801,7 @@ impl VulkanApp {
             .queue_family_index(self.graphics_queue_index);
 
         self.graphics_command_pool = unsafe {
-            self.ash_device.create_command_pool(&graphics_pool_info, None).expect("Failed to create command pool!")
+            self.ash.device.create_command_pool(&graphics_pool_info, None).expect("Failed to create command pool!")
         };
 
         let transfer_pool_info = vk::CommandPoolCreateInfo::default()
@@ -1011,7 +809,7 @@ impl VulkanApp {
             .queue_family_index(self.transfer_queue_index);
 
         self.transfer_command_pool = unsafe {
-            self.ash_device.create_command_pool(&transfer_pool_info, None).expect("Failed to create command pool!")
+            self.ash.device.create_command_pool(&transfer_pool_info, None).expect("Failed to create command pool!")
         };
     }
 
@@ -1022,10 +820,10 @@ impl VulkanApp {
             .command_buffer_count(vkutl::FRAMES_COUNT as u32);
 
         let grahics_command_buffers = unsafe {
-            self.ash_device.allocate_command_buffers(&graphics_alloc_info).expect("Failed to allocate command buffers!")
+            self.ash.device.allocate_command_buffers(&graphics_alloc_info).expect("Failed to allocate command buffers!")
         };
 
-        for i in 0.. vkutl::FRAMES_COUNT {
+        for i in 0..vkutl::FRAMES_COUNT {
             self.graphics_command_buffers[i] = grahics_command_buffers[i];
         }
 
@@ -1036,10 +834,10 @@ impl VulkanApp {
             .command_buffer_count(vkutl::FRAMES_COUNT as u32);
 
         let transfer_command_buffers = unsafe {
-            self.ash_device.allocate_command_buffers(&transfer_alloc_info).expect("Failed to allocate command buffers!")
+            self.ash.device.allocate_command_buffers(&transfer_alloc_info).expect("Failed to allocate command buffers!")
         };
 
-        for i in 0.. vkutl::FRAMES_COUNT {
+        for i in 0..vkutl::FRAMES_COUNT {
             self.transfer_command_buffers[i] = transfer_command_buffers[i];
         }
     }
@@ -1051,65 +849,53 @@ impl VulkanApp {
             .flags(vk::FenceCreateFlags::SIGNALED);
 
         unsafe {
-            for semaphore in &mut self.acquire_semaphores {
-                *semaphore = self.ash_device.create_semaphore(&semaphore_info, None).expect("Failed to create semaphore!")
+            for i in 0..vkutl::FRAMES_COUNT {
+                self.acquire_semaphores[i] = self.ash.device.create_semaphore(&semaphore_info, None).expect("Failed to create semaphore!");
+                self.frame_fences[i] = self.ash.device.create_fence(&fence_info, None).expect("Failed to create fence!");
+                self.transfer_semaphores[i] = self.ash.device.create_semaphore(&semaphore_info, None).expect("Failed to create semaphore!");
             }
 
             for semaphore in &mut self.submit_semaphores {
-                *semaphore = self.ash_device.create_semaphore(&semaphore_info, None).expect("Failed to create semaphore!")
-            }
-
-            for fence in &mut self.frame_fence {
-                *fence = self.ash_device.create_fence(&fence_info, None).expect("Failed to create fence!")
-            }
-
-            for semaphore in &mut self.transfer_semaphores {
-                *semaphore = self.ash_device.create_semaphore(&semaphore_info, None).expect("Failed to create semaphore!")
+                *semaphore = self.ash.device.create_semaphore(&semaphore_info, None).expect("Failed to create semaphore!")
             }
         }
     }
 
     pub fn begin_frame(&mut self, glfw_window: &glfw::PWindow) {
         // recreate swapchain
-        if self.resized {
-            self.resized = false;
+        if self.need_recreate_swapchain {
+            self.need_recreate_swapchain = false;
 
             self.wait_idle(true);
 
-            SwapChainInfo::clear(self);
-            self.create_swapchain(glfw_window);
-            self.create_swapchain_framebuffers();
+            let (width, height) = glfw_window.get_framebuffer_size();
+
+            self.swapchain_info.destroy(&self.ash, &self.vma_allocator);
+            self.swapchain_info.create(width, height, &self.ash, self.surface, self.physical_device, &self.vma_allocator);
+            self.swapchain_info.create_framebuffers(&self.ash, self.render_pass);
         }
 
         // wait for previous frame and reset fence state
         unsafe {
-            self.ash_device.wait_for_fences(&[self.frame_fence[self.frame_index]], true, u64::MAX).unwrap();
-            self.ash_device.reset_fences(&[self.frame_fence[self.frame_index]]).expect("failed to reset fence!");
+            self.ash.device.wait_for_fences(&[self.frame_fences[self.frame_index]], true, u64::MAX).unwrap();
+            self.ash.device.reset_fences(&[self.frame_fences[self.frame_index]]).expect("failed to reset fence!");
 
             // get next image from swapChain
-            self.image_index = self.ash_swapchain.acquire_next_image(
-                self.swapchain,
+            self.image_index = self.ash.swapchain.acquire_next_image(
+                self.swapchain_info.swapchain,
                 u64::MAX,
                 self.acquire_semaphores[self.frame_index],
                 vk::Fence::null()
             ).unwrap().0 as usize;
         };
 
-        // update garbage lists
-        for i in (0..self.garbage_lists.len()).rev() {
-            if self.frame_count > self.garbage_lists[i].0 {
-                let (_, mut garbage_list) = self.garbage_lists.swap_remove(i);
-
-                for garbage in &mut garbage_list {
-                    self.destroy_garbage(garbage);
-                }
-
-                garbage_list.clear();
-
-                // saves the list in pool to avoid allocate new lists
-                self.garbage_list_pool.push(garbage_list);
-            }
-        }
+        // process garbage
+        self.resources_destroyer.begin_frame(
+            self.frame_count,
+            &self.ash,
+            &self.vma_allocator,
+            &mut self.global_staging_buffer.borrow_mut()
+        );
 
         for i in (0..self.updates_list.len()).rev() {
             let update_info = &mut self.updates_list[i];
@@ -1117,7 +903,7 @@ impl VulkanApp {
             if update_info.can_free() {
                 let mut range = update_info.allocated_range;
                 update_info.allocated_range = RangeInfo::EMPTY;
-                self.dealloc_staging_buffer_range(&mut range);
+                self.resources_destroyer.dealloc_staging_buffer_range(&mut range);
 
                 self.updates_list.swap_remove(i);
             }
@@ -1135,11 +921,11 @@ impl VulkanApp {
             let begin_info = vk::CommandBufferBeginInfo::default()
                 .flags(vk::CommandBufferUsageFlags::ONE_TIME_SUBMIT);
 
-            self.ash_device.reset_command_buffer(graphics_command_buffer, vk::CommandBufferResetFlags::empty()).expect("failed to reset command buffer!");
-            self.ash_device.begin_command_buffer(graphics_command_buffer, &begin_info).expect("Failed to begin recording command buffer!");
+            self.ash.device.reset_command_buffer(graphics_command_buffer, vk::CommandBufferResetFlags::empty()).expect("failed to reset command buffer!");
+            self.ash.device.begin_command_buffer(graphics_command_buffer, &begin_info).expect("Failed to begin recording command buffer!");
 
-            self.ash_device.reset_command_buffer(transfer_command_buffer, vk::CommandBufferResetFlags::empty()).expect("failed to reset command buffer!");
-            self.ash_device.begin_command_buffer(transfer_command_buffer, &begin_info).expect("Failed to begin recording command buffer!");
+            self.ash.device.reset_command_buffer(transfer_command_buffer, vk::CommandBufferResetFlags::empty()).expect("failed to reset command buffer!");
+            self.ash.device.begin_command_buffer(transfer_command_buffer, &begin_info).expect("Failed to begin recording command buffer!");
         };
     }
 
@@ -1155,7 +941,7 @@ impl VulkanApp {
                 .size(vk::WHOLE_SIZE);
 
             unsafe {
-                self.ash_device.cmd_pipeline_barrier(graphics_cmd,
+                self.ash.device.cmd_pipeline_barrier(graphics_cmd,
                     vk::PipelineStageFlags::TOP_OF_PIPE,
                     vk::PipelineStageFlags::VERTEX_INPUT,
                     vk::DependencyFlags::empty(),
@@ -1183,36 +969,31 @@ impl VulkanApp {
             .clear_values(&CLEAR_VALUES);
 
         unsafe {
-            self.ash_device.cmd_begin_render_pass(graphics_command_buffer, &render_pass_info, vk::SubpassContents::INLINE);
+            self.ash.device.cmd_begin_render_pass(graphics_command_buffer, &render_pass_info, vk::SubpassContents::INLINE);
         }
+
+        let extent = self.swapchain_info.extent;
 
         // set dynamic states
         let scissor = vk::Rect2D::default()
-            .extent(self.swapchain_info.extent);
+            .extent(extent);
 
         let viewport = vk::Viewport::default()
-            .y(self.swapchain_info.extent.height as f32)
-            .width(self.swapchain_info.extent.width as f32)
-            .height(-(self.swapchain_info.extent.height as f32))
+            .y(extent.height as f32)
+            .width(extent.width as f32)
+            .height(-(extent.height as f32))
             .max_depth(1.0);
 
         unsafe {
-            self.ash_device.cmd_set_viewport(graphics_command_buffer, 0, &[viewport]);
-            self.ash_device.cmd_set_scissor(graphics_command_buffer, 0, &[scissor]);
+            self.ash.device.cmd_set_viewport(graphics_command_buffer, 0, &[viewport]);
+            self.ash.device.cmd_set_scissor(graphics_command_buffer, 0, &[scissor]);
         };
     }
 
     pub fn end_frame(&mut self) {
-        unsafe {self.ash_device.cmd_end_render_pass(self.graphics_command_buffers[self.frame_index]) };
+        unsafe {self.ash.device.cmd_end_render_pass(self.graphics_command_buffers[self.frame_index]) };
 
-        if !self.current_gargabe_list.is_empty() {
-            // try to take a new allocated list or create a new list
-            let new_list = self.garbage_list_pool.pop().unwrap_or(Vec::new());
-
-            // 'self.current_gargabe_list' now is the list of previous frame, then replace by the new list
-            let old_list = std::mem::replace(&mut self.current_gargabe_list, new_list);
-            self.garbage_lists.push((self.frame_count + vkutl::SWAPCHAIN_IMAGES_COUNT, old_list));
-        }
+        self.resources_destroyer.end_frame(self.frame_count);
 
         // updates buffers
         for i in (0..self.updates_list.len()).rev() {
@@ -1253,10 +1034,9 @@ impl VulkanApp {
 
 
         unsafe {
-            self.ash_device.end_command_buffer(graphics_cmd).expect("Failed to record graphics command buffer!");
-            self.ash_device.end_command_buffer(transfer_cmd).expect("Failed to record transfer command buffer!");
+            self.ash.device.end_command_buffer(graphics_cmd).expect("Failed to record graphics command buffer!");
+            self.ash.device.end_command_buffer(transfer_cmd).expect("Failed to record transfer command buffer!");
 
-            //let now = std::time::Instant::now();
             self.submit_queue(transfer_cmd,
                 self.transfer_queue,
                 &[],
@@ -1272,11 +1052,11 @@ impl VulkanApp {
                 &[self.acquire_semaphores[self.frame_index], self.transfer_semaphores[self.frame_index]],
                 &[vk::PipelineStageFlags2::COLOR_ATTACHMENT_OUTPUT],
                 &graphics_signal_semaphore,
-                self.frame_fence[self.frame_index]
+                self.frame_fences[self.frame_index]
             );
 
 
-            let swapchain = [ self.swapchain ];
+            let swapchain = [ self.swapchain_info.swapchain ];
             let image_index = [ self.image_index as u32 ];
 
             let present_info = vk::PresentInfoKHR::default()
@@ -1285,9 +1065,7 @@ impl VulkanApp {
                 .image_indices(&image_index);
 
 
-            self.ash_swapchain.queue_present(self.present_queue, &present_info).expect("failed to present image");
-
-            //println!("{}", now.elapsed().as_micros());
+            self.ash.swapchain.queue_present(self.present_queue, &present_info).expect("failed to present image");
         }
 
         // advance to the next frame
@@ -1336,7 +1114,7 @@ impl VulkanApp {
             .signal_semaphore_infos(&signal_semaphores_infos[0..signal_semaphores.len()]);
 
         unsafe {
-            self.ash_device.queue_submit2(queue, &[submit_info], fence).expect("Failed to submit command buffer!");
+            self.ash.device.queue_submit2(queue, &[submit_info], fence).expect("Failed to submit command buffer!");
         }
     }
 }

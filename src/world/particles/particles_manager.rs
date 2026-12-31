@@ -11,13 +11,13 @@ use crate::{
             SPRITES_INDICES,
             ParticlesVertices,
         },
-        core::raw_buffer::{BufferFlags, BufferResizeMode}
+        core::gpu_buffer::{BufferFlags, BufferResizeMode}
     },
     resources::ResourcesManager,
     world::{
         Chunk,
         Planet,
-        blocks::{BlockIdState},
+        items::ItemIdState,
         chunk::{ChunkGetter, chunk_data::ChunkDataReadBehavior},
         light_engine::{self, LightType},
         particles::{
@@ -31,7 +31,7 @@ use crate::{
 
 
 pub enum ParticlesSpawnArgs {
-    BlockDestroy(BlockIdState, Vec3),
+    BlockDestroy(ItemIdState, Vec3),
 }
 
 pub struct ParticlesBehaviorStartArgs<'a> {
@@ -148,10 +148,10 @@ impl ParticlesManager {
             })
         }
 
-        let renderer = self.renderer.as_mut().unwrap();
+        let (mesh, material) = self.renderer.as_mut().unwrap();
         global_renderer.draw_instanced_with_buffer(
-            &mut renderer.0,
-            &mut renderer.1.borrow_mut(),
+            mesh,
+            &mut material.borrow_mut(),
             &mut self.instance_data,
             BufferResizeMode::Discard
         );

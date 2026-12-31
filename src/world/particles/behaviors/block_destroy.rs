@@ -1,7 +1,9 @@
 use crate::{
     math::{self, Vec3},
     world::{
-        Chunk, blocks::{BlockIdState, block_registry},
+        Chunk,
+        blocks::block_registry,
+        items::ItemIdState,
         particles::{
             ParticlesBehavior,
             ParticlesBehaviorStartArgs,
@@ -14,7 +16,7 @@ use crate::{
 pub struct BlockDestroyBehavior;
 
 impl BlockDestroyBehavior {
-    pub fn start(args: &mut ParticlesBehaviorStartArgs, id_state: BlockIdState, block_pos: Vec3) {
+    pub fn start(args: &mut ParticlesBehaviorStartArgs, id_state: ItemIdState, block_pos: Vec3) {
         let block_behaviors = block_registry::get().get(id_state);
         let particle_tex = block_behaviors.get_model(id_state.state).particle_coords.denormalized();
         let tex_size = particle_tex.get_size();
@@ -27,8 +29,8 @@ impl BlockDestroyBehavior {
             p.life = fastrand::u32(math::ticks_from_seconds(0.4)..=math::ticks_from_seconds(1.5));
             p.transform.set_scale(Vec3::from1(math::rand_range_f32(0.1, 0.2)));
 
-            let uv_offsetx = math::rand_range_f32(0.0, ((tex_size.x - SCALE).abs()));
-            let uv_offsety = math::rand_range_f32(0.0, ((tex_size.y - SCALE).abs()));
+            let uv_offsetx = math::rand_range_f32(0.0, (tex_size.x - SCALE).abs());
+            let uv_offsety = math::rand_range_f32(0.0, (tex_size.y - SCALE).abs());
 
             p.coords = particle_tex.clone();
             p.coords.minx = particle_tex.minx + uv_offsetx;
@@ -38,9 +40,9 @@ impl BlockDestroyBehavior {
             p.coords = p.coords.normalized();
 
             let rand_pos = Vec3::new(
-                math::rand_range_f32(0.0, (1.0 - (p.transform.get_scale().x / 2.0))),
-                math::rand_range_f32(0.0, (1.0 - (p.transform.get_scale().y / 2.0))),
-                math::rand_range_f32(0.0, (1.0 - (p.transform.get_scale().z / 2.0))),
+                math::rand_range_f32(0.0, 1.0 - (p.transform.get_scale().x / 2.0)),
+                math::rand_range_f32(0.0, 1.0 - (p.transform.get_scale().y / 2.0)),
+                math::rand_range_f32(0.0, 1.0 - (p.transform.get_scale().z / 2.0)),
             );
 
             p.velocity = ((block_pos + rand_pos) - (block_pos + 0.5)).normalized() * 4.0;

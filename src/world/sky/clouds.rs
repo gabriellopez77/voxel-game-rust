@@ -4,7 +4,7 @@ use std::rc::Rc;
 use crate::{
     math::{self, Color3b, Color4b, KeyFrame, Vec2, Vec2i, Vec3},
     render::{
-        GlobalRenderer, Material, Mesh, core::raw_buffer::{BufferFlags, BufferResizeMode},
+        GlobalRenderer, Material, Mesh, core::gpu_buffer::{BufferFlags, BufferResizeMode},
         vertices_data::{CLOUDS_VERTICES, CUBE_INDICES, CloudsVertices},
     },
     resources::ResourcesManager,

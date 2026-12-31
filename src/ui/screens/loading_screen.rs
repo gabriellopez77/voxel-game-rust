@@ -1,7 +1,8 @@
-use crate::render::UiRenderer;
+use crate::math::{Color3b, Color4b, Vec2};
+use crate::resources::TexCoords;
 use crate::ui::tools::text::TextInfos;
-use crate::ui::tools::{Text, UiElement};
-use crate::ui::{ScreenBase, ScreenResizeArgs, ScreenStartArgs, ScreenUpdateArgs};
+use crate::ui::tools::{Slice, Sprite, Text, UiElement};
+use crate::ui::{ScreenBase, ScreenResizeArgs, ScreenStartArgs, ScreenUpdateArgs, ScreenDrawArgs};
 
 
 pub struct LoadingScreen {
@@ -19,8 +20,15 @@ impl ScreenBase for LoadingScreen {
 
     }
 
-    fn draw(&mut self, renderer: &mut UiRenderer) {
-        self.loading_text.draw(renderer);
+    fn draw(&mut self, args: &mut ScreenDrawArgs) {
+        args.renderer.add_inline_sprite(&mut Sprite::from(
+            Vec2::new(args.screen_center.x - 200.0 / 2.0, 10.0),
+            Vec2::new(200.0, 80.0),
+            &TexCoords::new_default_idx(&args.resources.game_title_texture),
+            None
+        ));
+
+        self.loading_text.draw(args.renderer);
     }
 
     fn resize(&mut self, args: &ScreenResizeArgs) {

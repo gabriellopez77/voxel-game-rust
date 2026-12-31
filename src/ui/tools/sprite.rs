@@ -20,6 +20,19 @@ impl UiElement for Sprite {
 
     fn get_size(&self) -> Vec2 { self.size }
     fn set_size(&mut self, x: f32, y: f32) { self.size = Vec2::new(x, y) }
+
+    fn draw(&mut self, renderer: &mut UiRenderer) {
+        let pos = self.get_pos();
+        let size = self.get_size();
+
+        renderer.add_sprite(SpritesVertices{
+            position: [pos.x as i16, pos.y as i16],
+            size: [size.x as i16, size.y as i16],
+            uv: self.uv,
+            color: self.color,
+            texture_idx: self.texture_idx,
+        })
+    }
 }
 
 impl Sprite {
@@ -34,14 +47,14 @@ impl Sprite {
         }
     }
 
-    pub fn from(position: Vec2, size: Vec2, texture: &Texture, name: &str, color: Color4b) -> Self {
+    pub fn from(position: Vec2, size: Vec2, tex_coords: &TexCoords, color: Option<Color4b>) -> Self {
          Self {
              position,
              size,
-             uv: texture.get_coords(name).to_uv(),
-             texture_idx: texture.get_idx(),
+             uv: tex_coords.to_uv(),
+             texture_idx: tex_coords.get_idx(),
 
-             color,
+             color: color.unwrap_or(Color4b::WHITE),
          }
     }
 
@@ -50,21 +63,13 @@ impl Sprite {
         self.uv = coords.to_uv();
     }
 
-    pub fn set_texture(&mut self, tex: &Texture, name: &str) {
-        self.texture_idx = tex.get_idx();
-        self.uv = tex.get_coords(name).to_uv();
+    pub fn set_texture_from_atlas(&mut self, texture: &Texture, name: &str) {
+        self.texture_idx = texture.get_idx();
+        self.uv = texture.get_coords(name).to_uv();
     }
 
-    pub fn draw(&self, renderer: &mut UiRenderer) {
-        let pos = self.get_pos();
-        let size = self.get_size();
-
-        renderer.add_sprite(SpritesVertices{
-            position: [pos.x as i16, pos.y as i16],
-            size: [size.x as i16, size.y as i16],
-            uv: self.uv,
-            color: self.color,
-            texture_idx: self.texture_idx,
-        })
+    pub fn set_texture(&mut self, texture: &Texture) {
+        self.texture_idx = texture.get_idx();
+        self.uv = TexCoords::DEFAULT.to_uv()
     }
 }

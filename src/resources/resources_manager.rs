@@ -24,6 +24,7 @@ pub struct ResourcesManager {
     pub ui_sprites_texture: Texture,
     pub ui_fonts_texture: Texture,
     pub sky_bodies_texture: Texture,
+    pub game_title_texture: Texture,
 
     fonts: HashMap<&'static str, Rc<FontInfo>>,
     pub models_manager: ModelsManager,
@@ -44,7 +45,7 @@ impl ResourcesManager {
             ui_sprites_texture: Texture::new(),
             ui_fonts_texture: Texture::new(),
             sky_bodies_texture: Texture::new(),
-
+            game_title_texture: Texture::new(),
 
             fonts: HashMap::new(),
             models_manager: ModelsManager::new(),
@@ -71,11 +72,11 @@ impl ResourcesManager {
         let _ = Self::get_files_in_directory(&mut images, &format!("{}/fonts", self.textures_path), "png");
         self.ui_fonts_texture = Texture::from_atlas(global_renderer, &images, 256, 256);
 
+        self.game_title_texture = Texture::from_file(global_renderer, &format!("{}/game_title.png", self.textures_path));
 
         let misc_images = [
             PathBuf::from_str(&format!(r"{}\misc\moon.png", self.textures_path)).unwrap(),
             PathBuf::from_str(&format!(r"{}\misc\sun.png", self.textures_path)).unwrap(),
-            PathBuf::from_str(&format!(r"{}\error_404.png", self.textures_path)).unwrap(),
         ];
 
         self.sky_bodies_texture = Texture::from_atlas(global_renderer, &misc_images, 96, 96);
@@ -102,7 +103,7 @@ impl ResourcesManager {
             return font.clone();
         }
 
-        panic!("Resource not found: {}", name);
+        panic!("invalid font: {}", name);
     }
 
     pub fn read_texture(&self, relative_path: &str) -> DynamicImage {

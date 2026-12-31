@@ -6,7 +6,7 @@ use crate::{
             Slice, Text, UiElement, text::TextInfos
         }
     },
-    world::player::ItemStack
+    world::{items::ItemBaseProperties}
 };
 
 
@@ -40,9 +40,9 @@ impl SlotHoverInfo {
         self.visible = false;
     }
 
-    pub fn set(&mut self, slot: &dyn UiElement, stack: &ItemStack) {
-        if let Some((item, _)) = stack.get_as_block() {
-            self.item_name.set_text(item.get_properties().name);
+    pub fn set(&mut self, slot: &dyn UiElement, item: Option<&'static ItemBaseProperties>) {
+        if let Some(item) = item {
+            self.item_name.set_text(item.name);
 
             self.background.set_sizev(self.item_name.get_size() + 8.0);
             self.background.set_pos(

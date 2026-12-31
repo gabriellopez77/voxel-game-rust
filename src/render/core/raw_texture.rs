@@ -57,7 +57,7 @@ impl RawTexture {
 
         // create image in vram
         (self.image, self.image_allocation) = vkutl::create_image(
-            app,
+            &app.vma_allocator,
             width, height,
             vk::Format::R8G8B8A8_UNORM,
             vk::ImageUsageFlags::TRANSFER_DST | vk::ImageUsageFlags::SAMPLED,
@@ -72,7 +72,7 @@ impl RawTexture {
         vkutl::transition_image_layout(app, self.image, vk::ImageLayout::TRANSFER_DST_OPTIMAL, vk::ImageLayout::SHADER_READ_ONLY_OPTIMAL);
 
 
-        self.image_view = vkutl::create_image_view(app, self.image, vk::Format::R8G8B8A8_UNORM, vk::ImageAspectFlags::COLOR);
+        self.image_view = vkutl::create_image_view(&app.ash, self.image, vk::Format::R8G8B8A8_UNORM, vk::ImageAspectFlags::COLOR);
 
         self.create_sampler(app, filter, repeat_mode);
 
@@ -85,7 +85,7 @@ impl RawTexture {
     }
 
     pub fn destroy(&mut self, app: &mut VulkanApp) {
-        app.destroy_image(&mut self.image, &mut self.image_allocation, &mut self.image_view, &mut self.sampler);
+        app.resources_destroyer.destroy_image(&mut self.image, &mut self.image_allocation, &mut self.image_view, &mut self.sampler);
 
         self.indexing_idx = 0;
     }
@@ -107,7 +107,7 @@ impl RawTexture {
 
 
         self.sampler = unsafe {
-            app.ash_device.create_sampler(&sampler_info, None).expect("Failed to create texture sampler!")
+            app.ash.device.create_sampler(&sampler_info, None).expect("Failed to create texture sampler!")
         };
     }
 }

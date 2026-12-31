@@ -39,6 +39,14 @@ impl TexCoords {
         }
     }
 
+    pub fn new_default_idx(texture: &Texture) -> Self {
+        let mut coords = Self::DEFAULT;
+
+        coords.texture_idx = texture.get_idx();
+
+        return coords;
+    }
+
     pub fn get_texture_size(&self) -> Vec2 { self.texture_size }
     pub fn get_idx(&self) -> u32 { self.texture_idx }
 

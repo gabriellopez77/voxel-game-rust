@@ -11,6 +11,12 @@ layout(location = 0) out vec4 FragColor;
 
 void main()
 {
+    //vec2 pixelCoord = gl_FragCoord.xy;
+
+    //if (pixelCoord.x < 500 || pixelCoord.x > 700 || pixelCoord.y < 400 || pixelCoord.y > 600) {
+    //    discard;
+    //}
+
     if (TextureIdx == INVALID_TEXTURE_IDX)
     {
         FragColor = Color;

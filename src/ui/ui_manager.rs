@@ -1,18 +1,8 @@
 use std::collections::VecDeque;
 
 use crate::{
-    math::{Color4b, Matrix4, Vec2},
-    game::{Game, GameEvents},
-    inputs::Inputs,
-    render::{GlobalRenderer, UiRenderer},
-    ui::{
-        tools::{UiElement, Sprite},
-        screens::ui_common::UiCommonUpdateArgs,
-        screen_base::ScreenInfo,
-        screens::*,
-        ScreenResizeArgs,
-        ScreenStartArgs,
-        ScreenUpdateArgs,
+    game::{Game, GameEvents}, inputs::Inputs, math::{Color4b, Matrix4, Vec2}, render::{GlobalRenderer, UiRenderer}, ui::{
+        ScreenDrawArgs, ScreenResizeArgs, ScreenStartArgs, ScreenUpdateArgs, screen_base::ScreenInfo, screens::{ui_common::UiCommonUpdateArgs, *}, tools::{Sprite, UiElement},
     },
 };
 
@@ -25,6 +15,7 @@ pub enum ScreensId {
     LoadingScreen,
     InventoryScreen,
     UiMakerScreen,
+    OptionsScreen,
 
     ScreensCount,
 }
@@ -71,6 +62,7 @@ impl UiManager {
                 ScreenInfo::new(ScreensId::LoadingScreen, Box::new(LoadingScreen::new())),
                 ScreenInfo::new(ScreensId::InventoryScreen, Box::new(InventoryScreen::new())),
                 ScreenInfo::new(ScreensId::UiMakerScreen, Box::new(UiMakerScreen::new())),
+                ScreenInfo::new(ScreensId::OptionsScreen, Box::new(OptionsScreen::new())),
             ],
 
             in_world_background: Sprite::new(),
@@ -168,7 +160,7 @@ impl UiManager {
         }
     }
 
-    pub fn draw(&mut self, global_renderer: &mut GlobalRenderer) {
+    pub fn draw(&mut self, game: &mut Game) {
         if self.background_visible {
             self.in_world_background.draw(&mut self.ui_renderer);
         }
@@ -177,14 +169,23 @@ impl UiManager {
             self.out_world_background.draw(&mut self.ui_renderer);
         }
 
-        self.screens[self.current_screen_id as usize].screen.draw(&mut self.ui_renderer);
+        let mut draw_args = ScreenDrawArgs {
+            screen_size: self.screen_size,
+            screen_center: self.screen_size / 2.0,
+
+            resources: &game.resources_manager,
+            game,
+            renderer: &mut self.ui_renderer
+        };
+
+        self.screens[self.current_screen_id as usize].screen.draw(&mut draw_args);
         self.ui_common.draw(&mut self.ui_renderer);
 
         if self.debug_screen_visible {
-            self.debug_screen.draw(&mut self.ui_renderer, global_renderer);
+            self.debug_screen.draw(&mut self.ui_renderer, &mut game.global_renderer);
         }
 
-        self.ui_renderer.draw(global_renderer);
+        self.ui_renderer.draw(&mut game.global_renderer);
     }
 
     pub fn enter_world(&mut self, game: &mut Game) {

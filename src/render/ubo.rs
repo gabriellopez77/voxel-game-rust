@@ -1,11 +1,11 @@
 use ash::vk;
 
-use super::core::{vulkan_app, raw_buffer::BufferFlags, RawBuffer};
+use super::core::{vulkan_app, gpu_buffer::BufferFlags, GpuBuffer};
 
 pub struct Ubo<T: Default> {
     pub data: T,
 
-    pub buffer: RawBuffer,
+    pub buffer: GpuBuffer,
 }
 
 impl<T: Default> Ubo<T> {
@@ -13,7 +13,7 @@ impl<T: Default> Ubo<T> {
         Self {
             data: T::default(),
 
-            buffer: RawBuffer::new(),
+            buffer: GpuBuffer::new(),
         }
     }
 

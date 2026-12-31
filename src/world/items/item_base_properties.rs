@@ -1,15 +1,13 @@
+use std::sync::Arc;
+
 use crate::{
-    resources::{ResourcesManager},
-    world::{
-        player::PlayerInventory
-    }
+    resources::{ItemBlockModel, ResourcesManager}, world::player::PlayerInventory
 };
 
 
 pub struct ItemCreationArgs<'a> {
     pub internal_name: &'static str,
     pub name: &'static str,
-    pub parent_id: usize,
     pub resources: &'a ResourcesManager,
     pub inventory: &'a mut PlayerInventory,
 }
@@ -20,10 +18,27 @@ pub trait ItemCreation {
     fn new(args: &mut ItemCreationArgs) -> Self::ItemType;
 }
 
-#[derive(Clone)]
-pub struct ItemBaseProperties {
-
+#[derive(Clone, Copy, PartialEq, Eq, Default)]
+pub struct ItemIdState {
+    pub id: u16,
+    pub state: u8,
 }
 
-impl ItemBaseProperties {
+impl ItemIdState {
+    pub const AIR: Self = Self { id: 0, state: 0 };
+
+    pub fn new(id: u16, state: u8) -> Self {
+        Self {
+            id,
+            state
+        }
+    }
+}
+
+pub struct ItemBaseProperties {
+    pub internal_name: &'static str,
+    pub name: &'static str,
+    pub id_state: ItemIdState,
+    pub model: Arc<ItemBlockModel>,
+    pub is_block: bool,
 }

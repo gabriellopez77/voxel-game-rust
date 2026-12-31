@@ -25,6 +25,14 @@ impl Transform {
         }
     }
 
+    pub fn lerp(a: &Self, b: &Self, t: f32) -> Self {
+        Self {
+            position: Vec3::lerp(a.position, b.position, t),
+            rotation: Vec3::lerp(a.rotation, b.rotation, t),
+            scale: Vec3::lerp(a.scale, b.scale, t),
+        }
+    }
+
     pub fn to_matrix(&self) -> Matrix4 {
         let mut matrix = Matrix4::IDENTITY;
 

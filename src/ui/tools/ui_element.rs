@@ -1,4 +1,4 @@
-﻿use crate::math::Vec2;
+﻿use crate::{math::Vec2, render::UiRenderer};
 
 
 #[allow(dead_code)]
@@ -6,6 +6,7 @@ pub trait UiElement {
     fn get_pos(&self) -> Vec2;
     fn get_size(&self) -> Vec2;
 
+    fn draw(&mut self, renderer: &mut UiRenderer);
 
     fn set_pos(&mut self, x: f32, y: f32);
     fn set_posx(&mut self, x: f32) { self.set_pos(x, self.get_pos().y) }

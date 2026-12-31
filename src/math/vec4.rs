@@ -1,4 +1,6 @@
 use std::ops::{Add, Mul, Div, Sub, AddAssign, MulAssign, DivAssign, SubAssign};
+use crate::render::ShaderTypeAlignment;
+
 use super::{Vec3, Matrix4};
 
 
@@ -25,6 +27,7 @@ impl Vec4 {
     }
 }
 
+//impl ShaderTypeAlignment for Vec4 { const ALIGNMENT: usize = 16; }
 
 impl Add for Vec4 { type Output = Self; fn add(self, o: Self) -> Self { Vec4::new(self.x + o.x, self.y + o.y, self.z + o.z, self.w + o.w) } }
 impl Mul for Vec4 { type Output = Self; fn mul(self, o: Self) -> Self { Vec4::new(self.x * o.x, self.y * o.y, self.z * o.z, self.w * o.w) } }

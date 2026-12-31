@@ -9,7 +9,7 @@ use crate::{
             text::TextInfos,
             ElementsGrid, Slice, Sprite, Text, UiElement,
         },
-        ScreenBase, ScreenResizeArgs, ScreenStartArgs, ScreenUpdateArgs
+        ScreenBase, ScreenResizeArgs, ScreenStartArgs, ScreenUpdateArgs, ScreenDrawArgs
     },
     world::player::{
         player_inventory::SlotType,
@@ -78,7 +78,7 @@ impl ScreenBase for InventoryScreen {
             self.hotbar_slots[i].set_size(20.0, 20.0);
         }
 
-        self.hotbar_selected_slot.set_texture(&args.resources.ui_sprites_texture, "hotbar_selected_slot");
+        self.hotbar_selected_slot.set_texture_from_atlas(&args.resources.ui_sprites_texture, "hotbar_selected_slot");
         self.hotbar_selected_slot.set_size(24.0, 24.0);
 
         for i in 0..PlayerInventory::INVENTORY_SLOTS_COUNT {
@@ -166,27 +166,27 @@ impl ScreenBase for InventoryScreen {
         self.hotbar_selected_slot.set_center(&self.hotbar_slots[selected_hotbar_index as usize]);
     }
 
-    fn draw(&mut self, renderer: &mut UiRenderer) {
-        self.creative_background.draw(renderer);
+    fn draw(&mut self, args: &mut ScreenDrawArgs) {
+        self.creative_background.draw(args.renderer);
 
-        self.creative_text.draw(renderer);
+        self.creative_text.draw(args.renderer);
         for slot in &mut self.creative_slots {
-            slot.draw(renderer);
+            slot.draw(args.renderer);
         }
 
 
-        self.background.draw(renderer);
+        self.background.draw(args.renderer);
 
-        self.hotbar_text.draw(renderer);
+        self.hotbar_text.draw(args.renderer);
         for slot in &mut self.hotbar_slots {
-            slot.draw(renderer);
+            slot.draw(args.renderer);
         }
 
-        self.hotbar_selected_slot.draw(renderer);
+        self.hotbar_selected_slot.draw(args.renderer);
 
-        self.inventory_text.draw(renderer);
+        self.inventory_text.draw(args.renderer);
         for slot in &mut self.inventory_slots {
-            slot.draw(renderer);
+            slot.draw(args.renderer);
         }
     }
 

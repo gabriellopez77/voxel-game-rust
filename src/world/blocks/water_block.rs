@@ -5,7 +5,6 @@ use crate::{
         Aabb,
         blocks::{
             BlockBehaviors,
-            BlockIdState,
             BlockProperties,
             BlockTypes,
             block_behaviors::BlockBehaviorsState
@@ -47,14 +46,14 @@ impl ItemCreation for WaterBlock {
 
     fn new(args: &mut ItemCreationArgs) -> Self {
         let mut properties = BlockProperties::new(args);
-        args.inventory.register_block(BlockIdState::new(properties.id, 0));
+        args.inventory.register_creative_item(properties.base_properties);
 
         properties.can_replace = true;
         properties.light_filter = 1;
         properties.renderer_type = ChunkRendererType::Alpha;
 
         Self {
-            properties: properties,
+            properties,
         }
     }
 }

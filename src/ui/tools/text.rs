@@ -69,12 +69,47 @@ impl UiElement for Text {
         self.pos_modified = true;
 
         if let Some(background) = &mut self.background {
-            background.set_posv(self.position - 2.0);
+            background.set_posv(self.position - 1.0);
         }
     }
 
     fn get_size(&self) -> Vec2 { self.size }
     fn set_size(&mut self, _: f32, _: f32) {}
+
+    fn draw(&mut self, renderer: &mut UiRenderer) {
+        if self.mesh_buffer.is_empty() { return }
+
+        if self.pos_modified {
+            self.pos_modified = false;
+
+            let pos = [self.position.x as i16, self.position.y as i16];
+
+            for i in 0..self.mesh_buffer.len() {
+                self.mesh_buffer[i].position = pos;
+
+                if self.shadow && i % 2 == 0 {
+                    self.mesh_buffer[i].position = [pos[0] + 1, pos[1] + 1];
+                }
+            }
+        }
+
+        if self.color_modified {
+            self.color_modified = false;
+
+            for i in 0..self.mesh_buffer.len() {
+                self.mesh_buffer[i].color = self.color;
+            }
+        }
+
+        if let Some(background) = &mut self.background {
+            background.draw(renderer);
+        }
+
+        // add text data to render buffer
+        for item in &self.mesh_buffer {
+            renderer.add_text(*item);
+        }
+    }
 }
 
 impl Text {
@@ -181,52 +216,44 @@ impl Text {
         }
     }
 
-    pub fn draw(&mut self, renderer: &mut UiRenderer) {
-        if self.mesh_buffer.is_empty() { return }
-
-        if self.pos_modified {
-            self.pos_modified = false;
-
-            let pos = [self.position.x as i16, self.position.y as i16];
-
-            for i in 0..self.mesh_buffer.len() {
-                self.mesh_buffer[i].position = pos;
-
-                if self.shadow && i % 2 == 0 {
-                    self.mesh_buffer[i].position = [pos[0] + 1, pos[1] + 1];
-                }
-            }
-        }
-
-        if self.color_modified {
-            self.color_modified = false;
-
-            for i in 0..self.mesh_buffer.len() {
-                self.mesh_buffer[i].color = self.color;
-            }
-        }
-
-        if let Some(background) = &mut self.background {
-            background.draw(renderer);
-        }
-
-        // add text data to render buffer
-        for item in &self.mesh_buffer {
-            renderer.add_text(*item);
-        }
-    }
-
     pub fn create_mesh_from(&mut self, text: &str) {
-        let mut advance_x: i16 = 0;
-        let mut advance_y: i16 = 8;
-        let mut max_advance_x = 0;
-
         self.mesh_buffer.clear();
         self.color_modified = false;
         self.pos_modified = false;
 
-        let font_info = self.font_info.as_ref().expect("Text font not set!");
-        let pos = [self.get_pos().x as i16, self.get_pos().y as i16];
+        let pos = self.get_pos();
+
+        let (size_x, size_y) = Self::gen_mesh(
+            &mut self.mesh_buffer,
+            text,
+            &self.font_info.as_ref().expect("text font not set!"),
+            pos,
+            self.shadow,
+            self.color
+        );
+
+        self.size = Vec2::new(size_x - 1.0, size_y - 1.0);
+
+
+        if let Some(background) = &mut self.background {
+            background.set_posv(self.position - 1.0);
+            background.set_sizev(self.size + 2.0 + self.shadow as i8 as f32);
+        }
+    }
+
+    pub fn gen_mesh(
+        vertices: &mut Vec<TextVertices>,
+        text: &str,
+        font: &FontInfo,
+        position: Vec2,
+        shadow: bool,
+        color: Color3b
+    ) -> (f32, f32) {
+        let mut advance_x: i16 = 0;
+        let mut advance_y: i16 = 8;
+        let mut max_advance_x = 0;
+
+        let pos = [position.x as i16, position.y as i16];
 
 
         for ch in text.chars() {
@@ -238,40 +265,34 @@ impl Text {
                 continue;
             }
 
-            let char_info = font_info.get_info(ch);
+            let char_info = font.get_info(ch);
 
             let mut text_vertices = TextVertices {
                 position: pos,
                 size: char_info.size,
                 uv: char_info.uv,
                 advance: [advance_x, advance_y - 8],
-                color: self.color,
-                texture_idx: font_info.get_texture_idx()
+                color: color,
+                texture_idx: font.get_texture_idx()
             };
 
             // first, add to buffer the shadow character
-            if self.shadow {
+            if shadow {
                 text_vertices.position = [pos[0] + 1, pos[1] + 1];
-                text_vertices.color = self.color * Color3b::from1(64);
-                self.mesh_buffer.push(text_vertices);
+                text_vertices.color = color * Color3b::from1(64);
+                vertices.push(text_vertices);
 
                 text_vertices.position = pos;
-                text_vertices.color = self.color;
+                text_vertices.color = color;
             }
 
-            self.mesh_buffer.push(text_vertices);
+            vertices.push(text_vertices);
 
             advance_x += char_info.advance[0];
             max_advance_x = max_advance_x.max(advance_x);
         }
 
-        self.size = Vec2::new((max_advance_x - 1) as f32, (advance_y - 1) as f32);
-
-
-        if let Some(background) = &mut self.background {
-            background.set_posv(self.position - 1.0);
-            background.set_sizev(self.size + 2.0 + self.shadow as i8 as f32);
-        }
+        return (max_advance_x as f32, advance_y as f32);
     }
 
     fn update_mesh(&mut self) {

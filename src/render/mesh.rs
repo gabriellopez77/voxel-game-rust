@@ -1,8 +1,8 @@
 ﻿use std::array;
 use ash::vk;
-use crate::{render::core::raw_buffer::BufferResizeMode};
+use crate::{render::core::gpu_buffer::BufferResizeMode};
 
-use super::core::{vkutl, vulkan_app, raw_buffer::BufferFlags, RawBuffer};
+use super::core::{vkutl, vulkan_app, gpu_buffer::BufferFlags, GpuBuffer};
 
 
 #[derive(Copy, Clone, Eq, PartialEq)]
@@ -15,7 +15,7 @@ pub enum BuffersTypes {
 }
 
 pub struct Mesh {
-    raw_buffers: [RawBuffer; vkutl::MAX_BUFFERS_REQUIRED_TO_DRAW_COUNT],
+    buffers: [GpuBuffer; vkutl::MAX_BUFFERS_REQUIRED_TO_DRAW_COUNT],
 
     triangles_count: u32,
 }
@@ -24,7 +24,7 @@ impl Drop for Mesh {
     fn drop(&mut self) {
         let mut app = vulkan_app::get_mut();
 
-        for buffer in &mut self.raw_buffers {
+        for buffer in &mut self.buffers {
             buffer.destroy(&mut app);
         }
     }
@@ -33,7 +33,7 @@ impl Drop for Mesh {
 impl Mesh {
     pub fn new() -> Self {
         Self {
-            raw_buffers: array::from_fn(|_| RawBuffer::new()),
+            buffers: array::from_fn(|_| GpuBuffer::new()),
 
             triangles_count: 0,
         }
@@ -41,11 +41,11 @@ impl Mesh {
 
     pub fn get_index_count(&self) -> u32 { self.triangles_count }
 
-    pub fn get_buffers(&self, frame_index: usize) -> [vk::Buffer; vkutl::MAX_BUFFERS_REQUIRED_TO_DRAW_COUNT] {
+    pub fn get_raw_buffers(&self, frame_index: usize) -> [vk::Buffer; vkutl::MAX_BUFFERS_REQUIRED_TO_DRAW_COUNT] {
         let mut buffers = [vk::Buffer::null(); vkutl::MAX_BUFFERS_REQUIRED_TO_DRAW_COUNT];
 
         for i in 0..vkutl::MAX_BUFFERS_REQUIRED_TO_DRAW_COUNT {
-            buffers[i] = self.raw_buffers[i].get_buffer(frame_index);
+            buffers[i] = self.buffers[i].get_buffer(frame_index);
         }
 
         return buffers;
@@ -96,7 +96,7 @@ impl Mesh {
             self.triangles_count = (size / 4) as u32;
         }
 
-        self.raw_buffers[buffer_type as usize].create(&mut vulkan_app::get_mut(), size, data, usage, flags);
+        self.buffers[buffer_type as usize].create(&mut vulkan_app::get_mut(), size, data, usage, flags);
     }
 
     fn update_or_realloc(&mut self,
@@ -106,7 +106,7 @@ impl Mesh {
         flags: BufferFlags,
         resize_mode: BufferResizeMode
     ) {
-        let buffer = &mut self.raw_buffers[buffer_type as usize];
+        let buffer = &mut self.buffers[buffer_type as usize];
         let mut usage = vk::BufferUsageFlags::VERTEX_BUFFER;
 
         if buffer_type == BuffersTypes::Index {
@@ -136,6 +136,6 @@ impl Mesh {
             self.triangles_count = (size / 4) as u32
         }
 
-        self.raw_buffers[buffer_type as usize].update_and_resize(&mut vulkan_app::get_mut(), size, 0, data, resize_mode);
+        self.buffers[buffer_type as usize].update_and_resize(&mut vulkan_app::get_mut(), size, 0, data, resize_mode);
     }
 }

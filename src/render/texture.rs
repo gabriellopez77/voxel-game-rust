@@ -30,15 +30,15 @@ impl Texture {
         let img = image::open(path).expect(&format!("Failed to open: {path}"));
         let pixels = img.as_rgba8().unwrap().as_raw();
 
-        return Self::from_pixels(global_renderer, pixels, img.width() as i32, img.height() as i32);
+        return Self::from_pixels(global_renderer, pixels, img.width(), img.height());
     }
 
-    pub fn from_pixels(global_renderer: &mut GlobalRenderer, pixels: &[u8], width: i32, height: i32) -> Self {
+    pub fn from_pixels(global_renderer: &mut GlobalRenderer, pixels: &[u8], width: u32, height: u32) -> Self {
         let mut raw_texture = RawTexture::new();
         raw_texture.create(
             &mut vulkan_app::get_mut(),
-            width as u32,
-            height as u32,
+            width,
+            height,
             pixels,
             vk::Filter::NEAREST,
             vk::SamplerAddressMode::REPEAT
@@ -56,7 +56,7 @@ impl Texture {
         }
     }
 
-    pub fn from_atlas(global_renderer: &mut GlobalRenderer, images: &[PathBuf], width: i32, height: i32) -> Self {
+    pub fn from_atlas(global_renderer: &mut GlobalRenderer, images: &[PathBuf], width: u32, height: u32) -> Self {
         let (pixels, coords) = texture_atlas::create(images, width, height);
 
         let mut instance = Self::from_pixels(global_renderer, &pixels, width, height);

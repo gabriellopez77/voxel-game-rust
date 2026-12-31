@@ -54,6 +54,34 @@ impl UiElement for Button {
             _ => {}
         }
     }
+
+    fn draw(&mut self, renderer: &mut UiRenderer) {
+        self.background.draw(renderer);
+
+        match &mut self.content {
+            SpriteOrText::Sprite(sprite) => {
+                let temp_pos = sprite.get_pos();
+
+                if self.pressed {
+                    sprite.set_posv(temp_pos + Vec2::new(0.0, 2.0));
+                }
+
+                sprite.draw(renderer);
+                sprite.set_posv(temp_pos);
+            }
+            SpriteOrText::Text(text) => {
+                let temp_pos = text.get_pos();
+
+                if self.pressed {
+                    text.set_posv(temp_pos + Vec2::new(0.0, 2.0));
+                }
+
+                text.draw(renderer);
+                text.set_posv(temp_pos);
+            }
+            _ => {}
+        }
+    }
 }
 
 impl Button {
@@ -107,34 +135,6 @@ impl Button {
         }
 
         return hover && action == InputActions::Release;
-    }
-
-    pub fn draw(&mut self, renderer: &mut UiRenderer) {
-        self.background.draw(renderer);
-
-        match &mut self.content {
-            SpriteOrText::Sprite(sprite) => {
-                let temp_pos = sprite.get_pos();
-
-                if self.pressed {
-                    sprite.set_posv(temp_pos + Vec2::new(0.0, 2.0));
-                }
-
-                sprite.draw(renderer);
-                sprite.set_posv(temp_pos);
-            }
-            SpriteOrText::Text(text) => {
-                let temp_pos = text.get_pos();
-
-                if self.pressed {
-                    text.set_posv(temp_pos + Vec2::new(0.0, 2.0));
-                }
-
-                text.draw(renderer);
-                text.set_posv(temp_pos);
-            }
-            _ => {}
-        }
     }
 
     //pub fn lock(&mut self) {

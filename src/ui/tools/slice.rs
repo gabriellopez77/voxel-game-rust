@@ -36,6 +36,23 @@ impl UiElement for Slice {
         self.update_size();
         self.update_position();
     }
+
+    fn draw(&mut self, renderer: &mut UiRenderer) {
+        if self.size.x == 0.0 || self.size.y == 0.0 { return }
+
+        for i in 0..9 {
+            let pos = self.slice_position[i];
+            let size = self.slice_size[i];
+
+            renderer.add_sprite(SpritesVertices{
+                position: [pos.x as i16, pos.y as i16],
+                size: [size.x as i16, size.y as i16],
+                uv: self.slice_tex[i],
+                color: self.color,
+                texture_idx: self.texture_idx,
+            });
+        }
+    }
 }
 
 impl Slice {
@@ -52,23 +69,6 @@ impl Slice {
             slice_tex: [Vec4::ZERO; 9],
             slice_size: [Vec2::ZERO; 9],
             slice_position: [Vec2::ZERO; 9],
-        }
-    }
-
-    pub fn draw(&self, renderer: &mut UiRenderer) {
-        if self.size.x == 0.0 || self.size.y == 0.0 { return }
-
-        for i in 0..9 {
-            let pos = self.slice_position[i];
-            let size = self.slice_size[i];
-
-            renderer.add_sprite(SpritesVertices{
-                position: [pos.x as i16, pos.y as i16],
-                size: [size.x as i16, size.y as i16],
-                uv: self.slice_tex[i],
-                color: self.color,
-                texture_idx: self.texture_idx,
-            });
         }
     }
 

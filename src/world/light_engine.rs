@@ -27,12 +27,12 @@ pub enum LightType {
 }
 
 
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub enum LightSectionLevel {
-    Zero,
-    One,
-    Two
-}
+//#[derive(Clone, Copy, PartialEq, Eq)]
+//pub enum LightSectionLevel {
+//    Zero,
+//    One,
+//    Two
+//}
 
 pub const MAX_LEVEL: u8 = 15;
 pub const MIN_LEVEL: u8 = 0;
@@ -43,11 +43,11 @@ pub const MAX_SKY_LEVEL: u8 = SKY_MASK;
 pub const MAX_BLOCK_LEVEL: u8 = BLOCK_MASK;
 pub const MAX_BOTH_LEVEL: u8 = SKY_MASK | BLOCK_MASK;
 
-pub const fn get_level(value: u8, light_type: LightType) -> u8 {
-    if matches!(light_type, LightType::Sky) {
+pub fn get_level(value: u8, light_type: LightType) -> u8 {
+    if light_type == LightType::Sky {
         return value & SKY_MASK;
     }
-    else if matches!(light_type, LightType::Block) {
+    else if light_type == LightType::Block {
         return value >> 4;
     }
 
@@ -313,7 +313,7 @@ pub fn compute_light_value(chunk_data: Arc<ChunkData>) {
     restore_queue(add_block_queue);
 }
 
-fn compute_sections(chunk_data: &mut ChunkData) {
+//fn compute_sections(chunk_data: &mut ChunkData) {
     // checks if sub chunks contains only air blocks
     //for sub_chunk in 0..Chunk::SUB_CHUNK_COUNT {
     //    for i in 0..Chunk::SUB_CHUNK_DATA_SIZE {
@@ -342,7 +342,7 @@ fn compute_sections(chunk_data: &mut ChunkData) {
     //        chunk_data.light_levels[sub_chunk * Chunk::SUB_CHUNK_DATA_SIZE + i] = MAX_LEVEL;
     //    }
     //}
-}
+//}
 
 fn add_block_light_source(
     chunks_map: Arc<RwLock<HashMap<Vec3i, Option<Arc<Chunk>>>>>,

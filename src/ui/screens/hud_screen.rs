@@ -4,7 +4,7 @@ use crate::{
     math::Color3b,
     render::UiRenderer,
     ui::{
-        ScreenBase, ScreenResizeArgs, ScreenStartArgs, ScreenUpdateArgs,
+        ScreenBase, ScreenResizeArgs, ScreenStartArgs, ScreenUpdateArgs, ScreenDrawArgs,
         tools::{
             ElementsGrid, Slice, Sprite, Text, UiElement,
             elements_grid::Alignment,
@@ -27,13 +27,13 @@ pub struct HudScreen {
 
 impl ScreenBase for HudScreen {
     fn start(&mut self, args: &ScreenStartArgs) {
-        self.crosshair.set_texture(&args.resources.ui_sprites_texture, "crosshair");
+        self.crosshair.set_texture_from_atlas(&args.resources.ui_sprites_texture, "crosshair");
         self.crosshair.set_size(16.0, 16.0);
 
         self.item_name_text.set_info(TextInfos::Font(args.resources.get_font("default")));
         self.item_name_text.set_info(TextInfos::Background(Color3b::BLACK));
 
-        self.hotbar_selected_slot.set_texture(&args.resources.ui_sprites_texture, "hotbar_selected_slot");
+        self.hotbar_selected_slot.set_texture_from_atlas(&args.resources.ui_sprites_texture, "hotbar_selected_slot");
         self.hotbar_selected_slot.set_size(24.0, 24.0);
 
         for i in 0..PlayerInventory::HOTBAR_SLOTS_COUNT {
@@ -75,8 +75,8 @@ impl ScreenBase for HudScreen {
         self.hotbar_selected_slot.set_center(&self.hotbar_slots[selected_index]);
 
         // update item name text
-        if let Some((item, _)) = player_inventory.get_hand_slot().get_as_block() {
-            self.item_name_text.set_text(item.get_properties().name);
+        if let Some(item) = player_inventory.get_hand_slot().get_item() {
+            self.item_name_text.set_text(item.name);
 
             self.item_name_text.set_pos(
                 self.item_name_text.get_centerx(&self.hotbar_selected_slot),
@@ -93,19 +93,19 @@ impl ScreenBase for HudScreen {
         }
     }
 
-    fn draw(&mut self, renderer: &mut UiRenderer) {
-        self.crosshair.draw(renderer);
+    fn draw(&mut self, args: &mut ScreenDrawArgs) {
+        self.crosshair.draw(args.renderer);
 
-        self.item_name_text.draw(renderer);
+        self.item_name_text.draw(args.renderer);
 
         for slot in &mut self.hotbar_slots_background {
-            slot.draw(renderer);
+            slot.draw(args.renderer);
         }
 
-        self.hotbar_selected_slot.draw(renderer);
+        self.hotbar_selected_slot.draw(args.renderer);
 
         for slot in &mut self.hotbar_slots {
-            slot.draw(renderer);
+            slot.draw(args.renderer);
         }
     }
 

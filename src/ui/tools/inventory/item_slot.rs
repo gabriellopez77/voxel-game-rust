@@ -35,6 +35,11 @@ impl UiElement for ItemSlot {
         self.background.set_size(x, y);
         self.slot_data.set_size(x, y);
     }
+
+    fn draw(&mut self, renderer: &mut UiRenderer) {
+        self.background.draw(renderer);
+        self.slot_data.draw(renderer);
+    }
 }
 
 impl ItemSlot {
@@ -61,14 +66,14 @@ impl ItemSlot {
                 inventory.process_left_click(self.slot_data.slot_index, self.slot_data.slot_type);
             }
 
-            ui_common.slot_hover_info.set(self, inventory.get_slot(self.slot_data.slot_index, self.slot_data.slot_type));
+            let item = match self.slot_data.slot_type {
+                SlotType::Creative => Some(inventory.get_creative_item(self.slot_data.slot_index)),
+                _ => inventory.get_inventory_slot(self.slot_data.slot_index).get_item(),
+            };
+
+            ui_common.slot_hover_info.set(self, item);
         }
 
         self.slot_data.update(inventory);
-    }
-
-    pub fn draw(&mut self, renderer: &mut UiRenderer) {
-        self.background.draw(renderer);
-        self.slot_data.draw(renderer);
     }
 }

@@ -1,5 +1,5 @@
 use crate::world::{
-        Aabb, blocks::{BlockBehaviors, BlockIdState, BlockProperties}, items::{ItemCreation, ItemCreationArgs}
+        Aabb, blocks::{BlockBehaviors, BlockProperties}, items::{ItemCreation, ItemCreationArgs}
     };
 
 
@@ -24,13 +24,13 @@ impl ItemCreation for RedFlower {
 
     fn new(args: &mut ItemCreationArgs) -> Self {
         let mut properties = BlockProperties::new(args);
-        args.inventory.register_block(BlockIdState::new(properties.id, 0));
+        args.inventory.register_creative_item(properties.base_properties);
 
         properties.can_replace = false;
         properties.light_filter = 0;
 
         Self {
-            properties: properties,
+            properties,
         }
     }
 }

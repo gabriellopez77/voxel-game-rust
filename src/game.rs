@@ -72,6 +72,7 @@ pub enum GameEvents {
     LeaveToWorld,
     PauseGame,
     UnpauseGame,
+    ReturnBackScreen,
 }
 
 
@@ -141,9 +142,9 @@ impl Game {
         let app = vulkan_app::get();
 
         self.imgui_renderer = Some(imgui_rs_vulkan_renderer::Renderer::with_default_allocator(
-            &app.ash_instance,
+            &app.ash.instance,
             app.physical_device,
-            app.ash_device.clone(),
+            app.ash.device.clone(),
             app.graphics_queue,
             app.graphics_command_pool,
             app.render_pass,
@@ -163,28 +164,12 @@ impl Game {
 
         inputs.set_game_stage();
 
+        let dt = dt.min(0.25);
         self.tick_accumulator += dt;
 
         while self.tick_accumulator >= Self::FIXED_DT {
-            let ui_manager = self.ui_manager.clone();
-
             if inputs.key_pressed(inputs::Keys::Escape) {
-                if self.flags.contains(GameFlags::IN_WORLD) {
-                    if ui_manager.borrow().current_screen_is(ScreensId::HudScreen) {
-                        self.add_event(GameEvents::ChangeScreen(ScreensId::PauseScreen));
-                        self.add_event(GameEvents::PauseGame);
-                    }
-                    else {
-                        if ui_manager.borrow().current_screen_is(ScreensId::PauseScreen) {
-                            self.add_event(GameEvents::UnpauseGame);
-                        }
-
-                        ui_manager.borrow_mut().return_back(self);
-                    }
-                }
-                else {
-                    ui_manager.borrow_mut().return_back(self);
-                }
+                self.return_back_screen_logic();
             }
 
             if inputs.key_pressed(inputs::Keys::F3) {
@@ -195,6 +180,8 @@ impl Game {
             self.tick_accumulator -= Self::FIXED_DT;
 
             self.tick += 1;
+
+            let ui_manager = self.ui_manager.clone();
 
             if self.flags.contains(GameFlags::IN_WORLD) || self.state == GameStates::Loading {
                 let current_screen_id = ui_manager.borrow().get_current_screen_id();
@@ -239,7 +226,7 @@ impl Game {
             self.world.draw(tick_alpha, dt, &mut self.global_renderer);
         }
 
-        self.ui_manager.borrow_mut().draw(&mut self.global_renderer);
+        self.ui_manager.clone().borrow_mut().draw(self);
 
         // update ubo
         let ubo = &mut self.global_renderer.global_ubo;
@@ -326,7 +313,29 @@ impl Game {
                 }
                 GameEvents::PauseGame => { self.flags.turn_on(GameFlags::PAUSED); }
                 GameEvents::UnpauseGame => { self.flags.turn_off(GameFlags::PAUSED); }
+                GameEvents::ReturnBackScreen => self.return_back_screen_logic(),
             }
+        }
+    }
+
+    fn return_back_screen_logic(&mut self) {
+        let ui_manager = self.ui_manager.clone();
+
+        if self.flags.contains(GameFlags::IN_WORLD) {
+            if ui_manager.borrow().current_screen_is(ScreensId::HudScreen) {
+                self.add_event(GameEvents::ChangeScreen(ScreensId::PauseScreen));
+                self.add_event(GameEvents::PauseGame);
+            }
+            else {
+                if ui_manager.borrow().current_screen_is(ScreensId::PauseScreen) {
+                    self.add_event(GameEvents::UnpauseGame);
+                }
+
+                ui_manager.borrow_mut().return_back(self);
+            }
+        }
+        else {
+            ui_manager.borrow_mut().return_back(self);
         }
     }
 }

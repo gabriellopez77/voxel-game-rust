@@ -55,6 +55,15 @@ impl UiElement for TextInput {
         self.background.set_size(x, y);
         self.text.set_posy(self.text.get_centery(&self.background));
     }
+
+    fn draw(&mut self, renderer: &mut UiRenderer) {
+        self.background.draw(renderer);
+        self.text.draw(renderer);
+
+        if self.cursor_visible {
+            self.cursor.draw(renderer);
+        }
+    }
 }
 
 impl TextInput {
@@ -176,15 +185,6 @@ impl TextInput {
             }
 
             self.cursor.set_posx(self.text.get_pos().x + cursor_offset as f32 - 1.0);
-        }
-    }
-
-    pub fn draw(&mut self, renderer: &mut UiRenderer) {
-        self.background.draw(renderer);
-        self.text.draw(renderer);
-
-        if self.cursor_visible {
-            self.cursor.draw(renderer);
         }
     }
 

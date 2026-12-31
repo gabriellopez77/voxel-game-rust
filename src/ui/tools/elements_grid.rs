@@ -1,4 +1,5 @@
 use crate::math::Vec2;
+use crate::render::UiRenderer;
 use crate::ui::tools::UiElement;
 
 
@@ -34,6 +35,8 @@ impl<'a, T: UiElement> UiElement for ElementsGrid<'a, T> {
 
     fn set_pos(&mut self, x: f32, y: f32) { self.position = Vec2{ x, y } }
     fn set_size(&mut self, x: f32, y: f32) { self.size = Vec2{ x, y } }
+
+    fn draw(&mut self, renderer: &mut UiRenderer) {}
 }
 
 impl<'a, T: UiElement> ElementsGrid<'a, T> {
@@ -69,7 +72,7 @@ impl<'a, T: UiElement> ElementsGrid<'a, T> {
         let mut slice_max_offset_size = self.get_slice_max_offset(0);
 
         for i in 0..self.elements.len() {
-            if i != 0 && self.sequence_limit > 0 && i % self.sequence_limit as usize == 0 {
+            if i != 0 && self.sequence_limit > 0 && i % self.sequence_limit == 0 {
                 if self.alignment == Alignment::Horizontal {
                     offset.x = 0.0;
                     offset.y += slice_max_offset_size.y + self.spacing;

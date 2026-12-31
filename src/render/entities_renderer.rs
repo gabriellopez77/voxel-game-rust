@@ -3,7 +3,7 @@ use std::{cell::RefCell, rc::Rc};
 use crate::{
     math::Matrix4, render::{
         GlobalRenderer, Material, Mesh,
-        core::raw_buffer::{BufferFlags, BufferResizeMode},
+        core::gpu_buffer::{BufferFlags, BufferResizeMode},
         vertices_data::{
             CUBE_INDICES, ENTITIES_CUBES_VERTICES, EntitiesCubesVertices
         }
@@ -45,10 +45,11 @@ impl EntitiesRenderer {
     }
 
     pub fn draw(&mut self, global_renderer: &mut GlobalRenderer) {
-        let sprites_renderer = self.renderer.as_mut().unwrap();
+        let renderer = self.renderer.as_mut().unwrap();
+
         global_renderer.draw_instanced_with_buffer(
-            &mut sprites_renderer.0,
-            &mut sprites_renderer.1.borrow_mut(),
+            &mut renderer.0,
+            &mut renderer.1.borrow_mut(),
             &mut self.instance_data,
             BufferResizeMode::Discard
         );

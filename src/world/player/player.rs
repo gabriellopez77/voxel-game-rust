@@ -1,11 +1,25 @@
 ﻿use crate::{
-    game::{Game, GameEvents, PlayerStates}, inputs::{Inputs, Keys, MouseButton}, math::{self, Matrix4, Vec3}, render::{
+    game::{Game, GameEvents, PlayerStates},
+    inputs::{Inputs, Keys, MouseButton},
+    math::{self, Matrix4, Vec3},
+    render::{
         EntitiesRenderer, GlobalRenderer, vertices_data::EntitiesCubesVertices,
-    }, resources::ResourcesManager, ui::ui_manager::ScreensId, world::{
-        Aabb, Planet, blocks::{BlockIdState, block_behaviors::PlaceBlockArgs, block_registry}, chunk::chunk_data::ChunkDataReadBehavior, entities::{EntitiesManager, ItemDrop}, light_engine::{self, LightType}, particles::ParticlesManager, player::{
+    },
+    resources::ResourcesManager,
+    ui::ui_manager::ScreensId,
+    world::{
+        Aabb, Planet,
+        blocks::{block_behaviors::PlaceBlockArgs, block_registry},
+        chunk::chunk_data::ChunkDataReadBehavior,
+        entities::{EntitiesManager, ecs},
+        items::ItemIdState,
+        light_engine::{self, LightType},
+        particles::ParticlesManager,
+        player::{
             BlockSelection, FirstPerson, PlayerInventory,
             camera::{Camera, PerspectiveMode},
-        }, world::{WorldTickArgs},
+        },
+        world::WorldTickArgs,
     }
 };
 
@@ -21,7 +35,7 @@ const SWIM_SPEED_UP: f32 = 10.0;
 pub struct RaycastingResult {
     pub block_pos: Vec3,
     pub hit_normal: Vec3,
-    pub block_id_state: BlockIdState,
+    pub block_id_state: ItemIdState,
     pub block_selection_box: Aabb,
 }
 
@@ -169,7 +183,7 @@ impl Player {
 
         self.in_water = false;
         planet.iterate_over_blocks_cube(&self.aabb, |stop, _, _, _, id_state| {
-            if *block_registry::get().get_properties(id_state) == *block_registry::get().water_block.get_properties() {
+            if id_state.id == block_registry::get().water_block.id {
                 self.in_water = true;
                 *stop = true;
             }
@@ -186,18 +200,23 @@ impl Player {
             entities_manager
         );
 
-        self.selection_box.update(&ray_result);
+        self.selection_box.tick(&ray_result);
 
         let mut action = false;
 
         if args.player_state == PlayerStates::Active {
-            let hand_slot = self.inventory.get_hand_slot();
+            self.inventory.process_hotbar_scroll(args.inputs.get_mouse_scroll());
 
-            if args.inputs.key_pressed(Keys::Q) && let Some((_, id_state)) = hand_slot.get_as_block() {
+            if args.inputs.key_pressed(Keys::Q) && let Some(item) = self.inventory.get_hand_slot().get_item() {
+                self.inventory.get_hand_slot_mut().decrement_count();
                 action |= true;
 
-                let mut item_drop = ItemDrop::new(self.get_head_pos(), id_state);
-                item_drop.properties.velocity = self.camera.get_direction() * 7.0;
+                let item_drop = ecs::components::ItemDrop::new_from_player_head(
+                    &mut entities_manager.ecs_world,
+                    self.camera.get_direction(),
+                    self.get_head_pos(),
+                    item.id_state
+                );
 
                 entities_manager.add_entity(item_drop);
             }
@@ -212,13 +231,12 @@ impl Player {
 
             action |= args.inputs.mouse_pressed(MouseButton::Left);
 
-            self.inventory.process_hotbar_scroll(args.inputs.get_mouse_scroll());
 
             if let Some(result) = ray_result {
                 let block_properties = block_registry::get().get_properties(result.block_id_state);
 
-                if args.inputs.mouse_pressed(MouseButton::Right) && let Some((item, id_state)) = hand_slot.get_as_block() {
-                    let keep_same_block = block_properties.can_replace && item.get_properties() != block_properties;
+                if args.inputs.mouse_pressed(MouseButton::Right) && let Some((behaviors, id_state)) = self.inventory.get_hand_slot().get_as_block() {
+                    let keep_same_block = block_properties.can_replace && behaviors.get_properties() != block_properties;
                     let place_block = if keep_same_block { result.block_pos } else { result.block_pos + result.hit_normal };
 
                     let chunk_pos = math::get_chunk_pos(place_block);
@@ -251,7 +269,7 @@ impl Player {
             self.light_levels = light_engine::MAX_SKY_LEVEL;
         }
 
-        self.first_person.update(args,
+        self.first_person.tick(args,
             self.inventory.get_hand_slot(),
             action,
             walking,
@@ -357,7 +375,7 @@ impl Player {
     }
 
     fn process_input(&mut self, args: &mut WorldTickArgs) -> bool {
-        if args.player_state == PlayerStates::Menu { return false }
+        if args.player_state != PlayerStates::Active { return false }
 
         let mut dir = Vec3::ZERO;
 

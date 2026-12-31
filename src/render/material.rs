@@ -40,7 +40,7 @@ impl VertexAttribInfo {
         );
 
         self.bindings_info[binding as usize] = vk::VertexInputBindingDescription {
-            binding: binding,
+            binding,
             stride: stride as u32,
             input_rate: if is_instance { vk::VertexInputRate::INSTANCE } else { vk::VertexInputRate::VERTEX },
         };
@@ -127,7 +127,7 @@ impl Material {
 
             texture_idx: 0,
 
-            material_type: material_type,
+            material_type,
 
             vertex_shader_name: format!("{shader_name}.vsh"),
             fragment_shader_name: format!("{shader_name}.fsh"),
@@ -268,7 +268,7 @@ impl Material {
 
         let depth_stencil = vk::PipelineDepthStencilStateCreateInfo::default()
             .depth_test_enable(self.depth_test)
-            .depth_write_enable(true)
+            .depth_write_enable(self.depth_test)
             .depth_compare_op(vk::CompareOp::LESS)
             .depth_bounds_test_enable(false)
             .min_depth_bounds(0.0)
@@ -293,7 +293,7 @@ impl Material {
         ];
 
         unsafe {
-            self.pipeline = match app.ash_device.create_graphics_pipelines(vk::PipelineCache::null(), &pipeline_info, None) {
+            self.pipeline = match app.ash.device.create_graphics_pipelines(vk::PipelineCache::null(), &pipeline_info, None) {
                 Ok(pipeline) => pipeline[0],
                 Err(err) => {
                     println!("Failed to create graphics pipeline: {}", err.1);
@@ -303,13 +303,13 @@ impl Material {
             };
 
             // destroy shaders modules
-            app.ash_device.destroy_shader_module(vertex_module, None);
-            app.ash_device.destroy_shader_module(fragment_module, None);
+            app.ash.device.destroy_shader_module(vertex_module, None);
+            app.ash.device.destroy_shader_module(fragment_module, None);
         }
     }
 
     fn destroy_pipeline(&mut self) {
-        vulkan_app::get_mut().destroy_graphics_pipeline(&mut self.pipeline);
+        vulkan_app::get_mut().resources_destroyer.destroy_graphics_pipeline(&mut self.pipeline);
     }
 
     fn compile_shader(
@@ -324,7 +324,7 @@ impl Material {
         module_info.code_size = binary_code.len() as _;
 
         return unsafe {
-            vulkan_app::get().ash_device.create_shader_module(&module_info, None).expect("Failed to create shader module!")
+            vulkan_app::get().ash.device.create_shader_module(&module_info, None).expect("Failed to create shader module!")
         };
     }
 }

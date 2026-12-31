@@ -1,4 +1,5 @@
 ﻿use crate::math::Quaternion;
+use crate::render::ShaderTypeAlignment;
 
 use super::Vec4;
 use super::Vec3;
@@ -298,6 +299,8 @@ impl Matrix4 {
         *self = result;
     }
 }
+
+impl ShaderTypeAlignment for Matrix4 { const ALIGNMENT: usize = 64; }
 
 impl Mul for Matrix4 {
     type Output = Self;

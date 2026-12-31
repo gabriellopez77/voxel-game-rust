@@ -79,11 +79,11 @@ impl DescriptorSets {
 
 
         self.descriptor_pool = unsafe {
-            app.ash_device.create_descriptor_pool(&pool_info, None).expect("Failed to create descriptor pool!")
+            app.ash.device.create_descriptor_pool(&pool_info, None).expect("Failed to create descriptor pool!")
         };
 
-        self.create_textures_descriptor(&app);
-        self.create_buffers_descriptor(&app);
+        self.create_textures_descriptor(app);
+        self.create_buffers_descriptor(app);
     }
 
     pub fn begin_frame(&mut self) {
@@ -108,8 +108,8 @@ impl DescriptorSets {
     }
 
     pub fn destroy(&mut self, app: &mut VulkanApp) {
-        app.destroy_descriptor_set_layout(&mut self.buffers_descriptor_layout);
-        app.destroy_descriptor_set_layout(&mut self.textures_descriptor_layout);
+        app.resources_destroyer.destroy_descriptor_set_layout(&mut self.buffers_descriptor_layout);
+        app.resources_destroyer.destroy_descriptor_set_layout(&mut self.textures_descriptor_layout);
     }
 
     pub fn add_texture(&mut self, raw_texture: &mut RawTexture) {
@@ -130,7 +130,7 @@ impl DescriptorSets {
             .image_info(&image_info)
             .descriptor_type(vk::DescriptorType::COMBINED_IMAGE_SAMPLER);
 
-        unsafe { vulkan_app::get().ash_device.update_descriptor_sets(&[writer], &[]) }
+        unsafe { vulkan_app::get().ash.device.update_descriptor_sets(&[writer], &[]) }
     }
 
     pub fn add_ubo(&mut self, buffers: [vk::Buffer; vkutl::FRAMES_COUNT]) -> &mut Self {
@@ -162,7 +162,7 @@ impl DescriptorSets {
         layout_info.p_bindings = layout_binding.as_ptr();
 
         self.textures_descriptor_layout = unsafe {
-            app.ash_device.create_descriptor_set_layout(&layout_info, None).expect("Failed to create descriptor set layout!")
+            app.ash.device.create_descriptor_set_layout(&layout_info, None).expect("Failed to create descriptor set layout!")
         };
 
         // create descriptor sets
@@ -173,7 +173,7 @@ impl DescriptorSets {
             .set_layouts(&set_layouts);
 
         self.textures_descriptor_set = unsafe {
-            app.ash_device.allocate_descriptor_sets(&alloc_info).expect("Failed to allocate descriptor set!")[0]
+            app.ash.device.allocate_descriptor_sets(&alloc_info).expect("Failed to allocate descriptor set!")[0]
         };
     }
 
@@ -194,7 +194,7 @@ impl DescriptorSets {
             .bindings(&layouts_bindings);
 
         self.buffers_descriptor_layout = unsafe {
-            app.ash_device.create_descriptor_set_layout(&layout_info, None).expect("Failed to create descriptor set layout!")
+            app.ash.device.create_descriptor_set_layout(&layout_info, None).expect("Failed to create descriptor set layout!")
         };
 
 
@@ -206,7 +206,7 @@ impl DescriptorSets {
             .set_layouts(&set_layouts);
 
         let descriptor_sets = unsafe {
-            app.ash_device.allocate_descriptor_sets(&alloc_info).expect("Failed to allocate descriptor set!")
+            app.ash.device.allocate_descriptor_sets(&alloc_info).expect("Failed to allocate descriptor set!")
         };
 
         for i in 0..vkutl::FRAMES_COUNT {
@@ -240,7 +240,7 @@ impl DescriptorSets {
                 descriptor_writes.push(writer);
             }
 
-            unsafe { app.ash_device.update_descriptor_sets(&descriptor_writes, &[]) }
+            unsafe { app.ash.device.update_descriptor_sets(&descriptor_writes, &[]) }
 
             descriptor_writes.clear();
         }

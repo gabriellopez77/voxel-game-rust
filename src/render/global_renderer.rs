@@ -9,10 +9,11 @@ use crate::{
             DescriptorSets,
             RawTexture,
             VulkanApp,
-            raw_buffer::{BufferFlags, BufferResizeMode},
+            gpu_buffer::{BufferFlags, BufferResizeMode},
             vkutl,
             vulkan_app
         },
+        shader_type_alignment::ShaderTypeAlignment,
         draw_info::DrawType,
         material::{MaterialType, VertexAttribInfo},
         mesh::BuffersTypes,
@@ -113,12 +114,13 @@ impl GlobalRenderer {
             .push_constant_ranges(&push_constant_range);
 
         self.global_pipeline_layout = unsafe {
-            vulkan_app::get().ash_device.create_pipeline_layout(&create_info, None).expect("Failed to create pipeline layout!")
+            vulkan_app::get().ash.device.create_pipeline_layout(&create_info, None).expect("Failed to create pipeline layout!")
         };
 
         // create pipelines
         {
             let mut material = Material::new("chunk", MaterialType::ChunksOpaque);
+            material.set_blend(true);
             material.set_attributes_info(*VertexAttribInfo::default()
                 .add_vertex(size_of::<ChunkVertices>(), false)
                 .add_attribute(vk::Format::R32G32B32_SFLOAT, offset_of!(ChunkVertices, vertices))
@@ -334,20 +336,6 @@ impl GlobalRenderer {
         self.global_ubo.destroy();
     }
 
-    //pub fn create_pipeline_layout(&mut self, layout: &mut PipelineLayout) {
-    //    let shared_layout = match self.pipeline_layouts.iter().find(|x| layout.is_same(&x.1)) {
-    //        Some(layout) => layout.0,
-    //        None => vk::PipelineLayout::null()
-    //    };
-
-    //    layout.create(&self.app, shared_layout);
-
-    //    // save shared layout
-    //    if shared_layout.is_null() {
-    //        self.pipeline_layouts.push((layout.get_layout(), layout.descriptors_layout));
-    //    }
-    //}
-
     pub fn get_material(&self, name: &'static str) -> Rc<RefCell<Material>> { self.materials.get(name).unwrap().clone() }
     pub fn get_draw_count(&self) -> u32 { self.draw_count }
 
@@ -363,10 +351,10 @@ impl GlobalRenderer {
         raw_texture.destroy(&mut vulkan_app::get_mut());
     }
 
-    pub fn set_push_constant<T>(&mut self, data: *const T) {
+    pub fn set_push_constant<T: ShaderTypeAlignment>(&mut self, data: *const T) {
         assert!(size_of::<T>() <= vkutl::MAX_PUSH_CONSTANT_SIZE);
 
-        let size = size_of::<T>();
+        let size = T::ALIGNMENT;
 
         // if equal -1 then get a new slot, else the update current slot
         if self.push_constant_idx == -1 {
@@ -405,7 +393,7 @@ impl GlobalRenderer {
     pub fn draw_instanced(&mut self, mesh: &Mesh, material: &mut Material, instance_count: usize) {
         self.prepare_draw_info(
             material,
-            mesh.get_buffers(self.frame_index),
+            mesh.get_raw_buffers(self.frame_index),
             DrawType::Default(mesh.get_index_count(), instance_count as u32)
         );
     }
@@ -418,7 +406,7 @@ impl GlobalRenderer {
     ) {
         if self.prepare_draw_info(
             material,
-            mesh.get_buffers(self.frame_index),
+            mesh.get_raw_buffers(self.frame_index),
             DrawType::Default(mesh.get_index_count(), instance_data.len() as u32)
         ) {
             mesh.update_instance_buffer(&instance_data, resize_mode);
@@ -429,7 +417,7 @@ impl GlobalRenderer {
     pub fn draw(&mut self, mesh: &Mesh, material: &mut Material) {
         self.prepare_draw_info(
             material,
-            mesh.get_buffers(self.frame_index),
+            mesh.get_raw_buffers(self.frame_index),
             DrawType::Default(mesh.get_index_count(), 1)
         );
     }
@@ -471,7 +459,7 @@ impl GlobalRenderer {
         self.draw_list[MaterialType::GenericObject as usize].sort();
 
         unsafe {
-            app.ash_device.cmd_bind_descriptor_sets(app.get_graphics_cmd(),
+            app.ash.device.cmd_bind_descriptor_sets(app.get_graphics_cmd(),
                 vk::PipelineBindPoint::GRAPHICS,
                 self.global_pipeline_layout,
                 0,
@@ -480,8 +468,25 @@ impl GlobalRenderer {
             );
         }
 
-        for list in &self.draw_list {
-            self.draw_count += self.process_draw_list(&app, list);
+        for i in 0..self.draw_list.len() {
+            // clear the depth buffer
+            if i == MaterialType::FirstPerson as usize {
+                unsafe {
+                    let mut clear_att = vk::ClearAttachment::default();
+                    clear_att.aspect_mask = vk::ImageAspectFlags::DEPTH;
+                    clear_att.clear_value = vk::ClearValue { depth_stencil: vk::ClearDepthStencilValue { depth: 1.0, stencil: 0 } };
+                    clear_att.color_attachment = 0;
+
+                    let mut rect =  vk::ClearRect::default();
+                    rect.rect = vk::Rect2D::default().extent(app.swapchain_info.extent);
+                    rect.base_array_layer = 0;
+                    rect.layer_count = 1;
+
+                    app.ash.device.cmd_clear_attachments(app.get_graphics_cmd(), &[clear_att], &[rect]);
+                }
+            }
+
+            self.draw_count += self.process_draw_list(&app, &self.draw_list[i]);
         }
     }
 
@@ -489,13 +494,14 @@ impl GlobalRenderer {
         let mut current_pipeline = vk::Pipeline::null();
         let mut objects_count = 0;
         let command_buffer = app.get_graphics_cmd();
+        let device = &app.ash.device;
 
         unsafe {
             for draw_info in draw_list {
                 if current_pipeline != draw_info.pipeline {
                     current_pipeline = draw_info.pipeline;
 
-                    app.ash_device.cmd_bind_pipeline(command_buffer,
+                    device.cmd_bind_pipeline(command_buffer,
                         vk::PipelineBindPoint::GRAPHICS,
                         current_pipeline
                     );
@@ -504,7 +510,7 @@ impl GlobalRenderer {
                 if draw_info.push_constant_idx != -1 {
                     let (push_size, push_data) = &self.push_constant_slots[draw_info.push_constant_idx as usize];
 
-                    app.ash_device.cmd_push_constants(command_buffer,
+                    device.cmd_push_constants(command_buffer,
                         self.global_pipeline_layout,
                         vk::ShaderStageFlags::VERTEX | vk::ShaderStageFlags::FRAGMENT,
                         0,
@@ -516,7 +522,7 @@ impl GlobalRenderer {
                 let offsets = [0u64; vkutl::MAX_VERTEX_BINDING_COUNT];
 
 
-                app.ash_device.cmd_bind_index_buffer(command_buffer,
+                device.cmd_bind_index_buffer(command_buffer,
                     draw_info.index_buffer,
                     0,
                     vk::IndexType::UINT32
@@ -525,26 +531,26 @@ impl GlobalRenderer {
                 if let DrawType::Default(index_count, instance_count) = draw_info.draw_type {
                     let count = if draw_info.buffers[BuffersTypes::Custom as usize].is_null() { 1 } else { 2 };
 
-                    app.ash_device.cmd_bind_vertex_buffers(command_buffer,
+                    device.cmd_bind_vertex_buffers(command_buffer,
                         0,
                         &draw_info.buffers[..count],
                         &offsets[..count],
                     );
 
-                    app.ash_device.cmd_draw_indexed(command_buffer,
+                    device.cmd_draw_indexed(command_buffer,
                         index_count,
                         instance_count,
                         0, 0, 0
                     );
                 }
                 else if let DrawType::Indirect(draw_count) = draw_info.draw_type {
-                    app.ash_device.cmd_bind_vertex_buffers(command_buffer,
+                    device.cmd_bind_vertex_buffers(command_buffer,
                         0,
                         &draw_info.buffers[..1],
                         &offsets[..1],
                     );
 
-                    app.ash_device.cmd_draw_indexed_indirect(command_buffer,
+                    device.cmd_draw_indexed_indirect(command_buffer,
                         draw_info.buffers[BuffersTypes::Custom as usize],
                         0,
                         draw_count,
@@ -575,14 +581,14 @@ impl GlobalRenderer {
         let pipeline = if let Some(info) = material.get_draw_info(self) { info } else { return false };
 
         let draw_info = DrawInfo {
-            pipeline: pipeline,
+            pipeline,
 
             buffers: [buffers[BuffersTypes::Vertex as usize], buffers[BuffersTypes::Custom as usize]],
             index_buffer: buffers[BuffersTypes::Index as usize],
 
             draw_type,
 
-            push_constant_idx: push_constant_idx,
+            push_constant_idx,
         };
 
         self.draw_list[material.get_type() as usize].push(draw_info);

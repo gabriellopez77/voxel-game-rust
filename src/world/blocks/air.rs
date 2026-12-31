@@ -26,7 +26,7 @@ impl ItemCreation for Air {
         properties.can_replace = true;
 
         Self {
-            properties: properties,
+            properties,
         }
     }
 }

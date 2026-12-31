@@ -1,9 +1,12 @@
 use crate::{
     math::Vec3,
-    resources::{ItemBlockModel, item_block_model::{RotateAxis, RotateDegrees}},
+    resources::{
+        ItemBlockModel,
+        item_block_model::{RotateAxis, RotateDegrees}
+    },
     world::{
         Aabb,
-        blocks::block_states::{BlockStates, BlockStatesTypes, Facing}
+        blocks::block_states::{BlockStatesTypes, Facing, SubBlockState}
     }
 };
 
@@ -54,49 +57,49 @@ impl RotateProperties {
         }
     }
 
-    pub fn get_model<'a>(&'a self, states: &BlockStates, default_value: &'a ItemBlockModel) -> &'a ItemBlockModel {
-        if states.has_state(BlockStatesTypes::Facing(Facing::North)) {
+    pub fn get_model<'a>(&'a self, states: &SubBlockState, default_value: &'a ItemBlockModel) -> &'a ItemBlockModel {
+        if states.has_one(BlockStatesTypes::Facing(Facing::North)) {
             return &self.north_model;
         }
-        else if states.has_state(BlockStatesTypes::Facing(Facing::South)) {
+        else if states.has_one(BlockStatesTypes::Facing(Facing::South)) {
             return &self.south_model;
         }
-        else if states.has_state(BlockStatesTypes::Facing(Facing::West)) {
+        else if states.has_one(BlockStatesTypes::Facing(Facing::West)) {
             return& self.west_model;
         }
-        else if states.has_state(BlockStatesTypes::Facing(Facing::East)) {
+        else if states.has_one(BlockStatesTypes::Facing(Facing::East)) {
             return& self.east_model;
         }
         else { default_value }
     }
 
-    pub fn get_selection_box(&self, states: &BlockStates, default_value: Aabb) -> Aabb {
-        if states.has_state(BlockStatesTypes::Facing(Facing::North)) {
+    pub fn get_selection_box(&self, states: &SubBlockState, default_value: Aabb) -> Aabb {
+        if states.has_one(BlockStatesTypes::Facing(Facing::North)) {
             return self.north_selection_box;
         }
-        else if states.has_state(BlockStatesTypes::Facing(Facing::South)) {
+        else if states.has_one(BlockStatesTypes::Facing(Facing::South)) {
             return self.south_selection_box;
         }
-        else if states.has_state(BlockStatesTypes::Facing(Facing::West)) {
+        else if states.has_one(BlockStatesTypes::Facing(Facing::West)) {
             return self.west_selection_box;
         }
-        else if states.has_state(BlockStatesTypes::Facing(Facing::East)) {
+        else if states.has_one(BlockStatesTypes::Facing(Facing::East)) {
             return self.east_selection_box;
         }
         else { return default_value }
     }
 
-    pub fn get_collision_box(&self, states: &BlockStates, default_value: Aabb) -> Aabb {
-        if states.has_state(BlockStatesTypes::Facing(Facing::North)) {
+    pub fn get_collision_box(&self, states: &SubBlockState, default_value: Aabb) -> Aabb {
+        if states.has_one(BlockStatesTypes::Facing(Facing::North)) {
             return self.north_collision_box;
         }
-        else if states.has_state(BlockStatesTypes::Facing(Facing::South)) {
+        else if states.has_one(BlockStatesTypes::Facing(Facing::South)) {
             return self.south_collision_box;
         }
-        else if states.has_state(BlockStatesTypes::Facing(Facing::West)) {
+        else if states.has_one(BlockStatesTypes::Facing(Facing::West)) {
             return self.west_collision_box;
         }
-        else if states.has_state(BlockStatesTypes::Facing(Facing::East)) {
+        else if states.has_one(BlockStatesTypes::Facing(Facing::East)) {
             return self.east_collision_box;
         }
         else { return default_value}

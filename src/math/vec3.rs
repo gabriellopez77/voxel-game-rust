@@ -1,6 +1,6 @@
 use std::ops::{Add, Mul, Div, Sub, AddAssign, MulAssign, DivAssign, SubAssign, Neg};
 
-use crate::math::{Vec2, Vec3i, Vec4, math};
+use crate::{math::{Vec2, Vec3i, Vec4, math}, render::ShaderTypeAlignment};
 
 
 #[repr(C)]
@@ -18,6 +18,14 @@ impl Vec3 {
     pub const fn new(x: f32, y: f32, z: f32 ) -> Self { Self { x, y, z, } }
     pub const fn from1(value: f32) -> Self { Self { x: value, y: value, z: value } }
     pub const fn from4(v: Vec4) -> Self { Self { x: v.x, y: v.y, z: v.z } }
+
+    pub fn random_dir() -> Self {
+        Self::new(
+            math::rand_range_f32(-1.0, 1.0),
+            math::rand_range_f32(0.1, 1.0),
+            math::rand_range_f32(-1.0, 1.0),
+        )
+    }
 
     pub const fn lerp(a: Self, b: Self, t: f32) -> Self {
         Vec3::new(
@@ -61,6 +69,7 @@ impl Vec3 {
     pub fn length(self) -> f32 { ((self.x * self.x) + (self.y * self.y) + (self.z * self.z)).sqrt() }
 }
 
+impl ShaderTypeAlignment for Vec3 { const ALIGNMENT: usize = 16; }
 
 impl Add for Vec3 { type Output = Self; fn add(self, o: Self) -> Self { Vec3::new(self.x + o.x, self.y + o.y, self.z + o.z) } }
 impl Mul for Vec3 { type Output = Self; fn mul(self, o: Self) -> Self { Vec3::new(self.x * o.x, self.y * o.y, self.z * o.z) } }

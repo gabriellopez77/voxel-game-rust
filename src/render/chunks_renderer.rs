@@ -4,7 +4,7 @@ use ash::vk;
 use crate::{
     math::Vec3i,
     render::{
-        core::{vulkan_app, RawBuffer, raw_buffer::{BufferFlags, BufferResizeMode}},
+        core::{vulkan_app, GpuBuffer, gpu_buffer::{BufferFlags, BufferResizeMode}},
         GlobalRenderer, Material, MultiMesh,
         multi_mesh::MultiMeshInfo,
         vertices_data::ChunkVertices,
@@ -70,7 +70,7 @@ pub struct ChunksRenderer {
 
     materials: Option<[Rc<RefCell<Material>>; ChunkRendererType::RENDERS_COUNT]>,
 
-    instance_buffer: RawBuffer,
+    instance_buffer: GpuBuffer,
     instances_data: [Vec<ChunkInstanceData>; ChunkRendererType::RENDERS_COUNT],
 
     mesh_gen_worker: ThreadWorkerValue<ChunkMeshResult, 4>,
@@ -78,6 +78,7 @@ pub struct ChunksRenderer {
     texture_idx: u32,
     //chunk_mesh_vertices_pool: ObjectPool<Vec<ChunkVertices>>,
     //chunk_mesh_indices_pool: ObjectPool<Vec<u32>>,
+    frame_mesh_count: i32,
 }
 
 impl ChunksRenderer {
@@ -87,7 +88,7 @@ impl ChunksRenderer {
 
             materials: None,
 
-            instance_buffer: RawBuffer::new(),
+            instance_buffer: GpuBuffer::new(),
             instances_data: array::from_fn(|_| Vec::new()),
 
             mesh_gen_worker: ThreadWorkerValue::new(),
@@ -95,6 +96,8 @@ impl ChunksRenderer {
             texture_idx: 0,
             //chunk_mesh_vertices_pool: ObjectPool::new(),
             //chunk_mesh_indices_pool: ObjectPool::new(),
+            //
+            frame_mesh_count: 8,
         }
     }
 
@@ -162,6 +165,8 @@ impl ChunksRenderer {
     }
 
     pub fn draw(&mut self, global_renderer: &mut GlobalRenderer) {
+        self.frame_mesh_count = 8;
+
         let multi_mesh = self.multi_mesh.as_mut().unwrap();
 
         let mut offset_idx = 0;
@@ -205,7 +210,17 @@ impl ChunksRenderer {
     }
 
     pub fn get_generated_mesh(&mut self) -> Option<ChunkMeshResult> {
-        self.mesh_gen_worker.get_finalized_task()
+        if self.frame_mesh_count > 0 {
+            let result = self.mesh_gen_worker.get_finalized_task();
+
+            if result.is_some() {
+                self.frame_mesh_count -= 1;
+            }
+
+            return result;
+        }
+
+        return None;
     }
 
     pub fn gen_mesh(&mut self,
